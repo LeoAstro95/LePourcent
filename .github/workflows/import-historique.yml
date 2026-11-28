@@ -19,7 +19,6 @@ jobs:
       - run: pip install -r requirements.txt
 
       - name: Importer 1 an de cours
-        working-directory: scripts
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
