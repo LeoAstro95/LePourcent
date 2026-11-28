@@ -3,7 +3,7 @@
   "short_name": "LePourcent",
   "description": "Ta liste d'actions, le classement du jour et le Top & Flop de la semaine.",
   "lang": "fr",
-  "start_url": "./#liste",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",

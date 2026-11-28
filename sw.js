@@ -3,7 +3,7 @@
 // du site ; sinon on affiche la copie gardée en mémoire.
 // Les données de bourse (Supabase) ne sont jamais mises en cache : elles viennent toujours du réseau.
 
-const CACHE = "lepourcent-v1";
+const CACHE = "lepourcent-v2";
 const FICHIERS = [
   "./",
   "./index.html",
