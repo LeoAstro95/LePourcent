@@ -31,7 +31,6 @@ jobs:
       - run: pip install -r requirements.txt
 
       - name: Lancer la mise à jour
-        working-directory: scripts
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
