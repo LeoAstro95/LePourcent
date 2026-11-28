@@ -4,7 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LePourcent — suivi des actions du CAC 40</title>
-<link rel="icon" href="logo.png">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#0B1528">
 <script>
   // Thème mémorisé, sinon celui de l'ordinateur / du téléphone
   try {
@@ -84,6 +86,16 @@
     .recherche { order: 3; flex-basis: 100%; max-width: none; } .recherche kbd { display: none; }
     .maj { order: 4; }
   }
+
+  /* ---------- finitions : squelettes de chargement + apparition douce */
+  .sq { display: block; border-radius: 10px; background: linear-gradient(90deg, var(--bord-doux) 25%, var(--bord) 50%, var(--bord-doux) 75%); background-size: 200% 100%; animation: reflet 1.3s ease-in-out infinite; }
+  @keyframes reflet { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+  .apparition > * { animation: monte .35s ease-out both; }
+  .apparition > *:nth-child(2) { animation-delay: .05s; } .apparition > *:nth-child(3) { animation-delay: .1s; } .apparition > *:nth-child(n+4) { animation-delay: .15s; }
+  @keyframes monte { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .sq, .apparition > * { animation: none; } }
+  .carte, .actu, nav a, .pilules a, .periodes a, .btn { transition: background-color .15s, border-color .15s, color .15s, box-shadow .15s; }
+  .grille > .carte:hover { box-shadow: var(--ombre); }
 
   /* ---------- thème clair / sombre */
   .logo-sombre { display: none !important; }
@@ -214,7 +226,7 @@
 
 <div class="page">
   <nav id="menu" aria-label="Menu principal"></nav>
-  <main><div class="contenu" id="vue"><p class="chargement">Chargement…</p></div></main>
+  <main><div class="contenu" id="vue" aria-busy="true"></div></main>
 </div>
 
 <button id="bouton-theme" type="button" aria-label="Passer en mode nuit" title="Mode nuit / mode jour">
@@ -609,6 +621,23 @@ function activerSurvol(points, base) {
   svg.addEventListener("pointerleave", () => (bulle.style.display = repere.style.display = "none"));
 }
 
+// ---------------------------------------------------------------- squelettes de chargement
+const sq = (l, h, extra = "") => `<span class="sq" style="width:${l};height:${h}px;${extra}"></span>`;
+function squelette(vue) {
+  const titre = `<div style="display:flex;flex-direction:column;gap:10px">${sq("220px", 36)}${sq("min(420px,80%)", 16)}</div>`;
+  const carte = (contenu, style = "") => `<div class="carte" style="display:flex;flex-direction:column;gap:14px;${style}">${contenu}</div>`;
+  const lignes = (n) => Array.from({ length: n }, () => sq("100%", 18)).join("");
+  if (vue === "action") return carte(`${sq("140px", 14)}${sq("260px", 34)}<div style="display:flex;gap:32px">${sq("180px", 44)}${sq("160px", 44)}</div>`)
+    + carte(`<div style="display:flex;justify-content:space-between">${sq("190px", 22)}${sq("260px", 40)}</div>${sq("100%", 280)}`);
+  if (vue === "classement") return titre + carte(lignes(12), "gap:16px");
+  if (vue === "hebdo") return titre + `<div style="display:flex;gap:8px">${sq("200px", 44, "border-radius:22px")}${sq("120px", 44, "border-radius:22px")}</div>`
+    + `<div class="grille" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr))">${carte(sq("180px", 22) + lignes(3))}${carte(sq("180px", 22) + lignes(3))}</div>`;
+  return titre + `<div class="grille">${[1, 2, 3].map(() => carte(`${sq("120px", 20)}${sq("100px", 12)}<div style="display:flex;justify-content:space-between">${sq("130px", 30)}${sq("70px", 30)}</div>${sq("100%", 40)}`, "padding:20px")).join("")}</div>`
+    + carte(sq("200px", 22) + lignes(4));
+}
+
+const TITRES = { liste: "Ma liste", classement: "Classement du jour", hebdo: "Top & Flop hebdo" };
+
 // ---------------------------------------------------------------- navigation
 function lireRoute() {
   const [vue, a, b] = decodeURIComponent(location.hash.slice(1)).split("/");
@@ -623,7 +652,10 @@ async function afficher() {
   dessinerMenu(route);
   const vue = $("#vue");
   if (!etat.dernierJour) { vue.innerHTML = `<div class="carte vide">Aucune donnée pour l'instant : lance l'import de l'historique.</div>`; return; }
-  vue.innerHTML = `<p class="chargement">Chargement…</p>`;
+  vue.classList.remove("apparition");
+  vue.innerHTML = squelette(route.vue);
+  vue.setAttribute("aria-busy", "true");
+  document.title = (route.vue === "action" ? nomDe(route.ticker) : TITRES[route.vue] || "Ma liste") + " — LePourcent";
   try {
     if (route.vue === "action") vue.innerHTML = await vueAction(route.ticker, route.periode);
     else if (route.vue === "classement") vue.innerHTML = await vueClassement();
@@ -632,6 +664,9 @@ async function afficher() {
   } catch (e) {
     vue.innerHTML = `<div class="carte vide">Impossible de charger les données (${esc(e.message)}).</div>`;
   }
+  vue.setAttribute("aria-busy", "false");
+  void vue.offsetWidth; // relance l'animation d'apparition
+  vue.classList.add("apparition");
   window.scrollTo({ top: 0 });
 }
 
@@ -807,6 +842,7 @@ sb.auth.onAuthStateChange(async (_evt, session) => {
 });
 
 (async function demarrer() {
+  $("#vue").innerHTML = squelette(lireRoute().vue);
   try {
     const { data } = await sb.auth.getSession();
     etat.user = data.session?.user ?? null;
