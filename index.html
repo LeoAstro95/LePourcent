@@ -45,6 +45,24 @@
   .btn-ligne { background: var(--blanc); color: var(--abysse); border: 1px solid #CBD5E1; }
   .avatar { width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--abysse); color: #fff; font: 700 16px "Space Grotesk", sans-serif; }
 
+  /* ---------- recherche */
+  .recherche { position: relative; flex: 1 1 280px; max-width: 440px; }
+  .recherche > svg { position: absolute; left: 14px; top: 13px; color: var(--texte-3); pointer-events: none; }
+  .recherche input { width: 100%; padding: 0 40px 0 42px; background: var(--perle); }
+  .recherche input::-webkit-search-cancel-button { display: none; }
+  .recherche kbd { position: absolute; right: 12px; top: 11px; font: 600 12px Inter, sans-serif; color: var(--texte-3); border: 1px solid #CBD5E1; border-radius: 5px; padding: 1px 7px; pointer-events: none; }
+  .recherche input:focus ~ kbd { display: none; }
+  #resultats { position: absolute; top: calc(100% + 6px); left: 0; right: 0; margin: 0; padding: 6px; list-style: none; background: var(--blanc); border: 1px solid var(--bord); border-radius: 12px; box-shadow: 0 12px 32px rgba(11,21,40,.15); z-index: 20; }
+  #resultats li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: 8px; cursor: pointer; }
+  #resultats li[aria-selected="true"] { background: #EAF1FD; }
+  #resultats .code { font-size: 12px; color: var(--texte-3); margin-left: 6px; }
+  #resultats mark { background: none; color: var(--electrique); font-weight: 700; }
+  @media (max-width: 700px) {
+    header .logo { order: 1; } .compte { order: 2; margin-left: auto; }
+    .recherche { order: 3; flex-basis: 100%; max-width: none; } .recherche kbd { display: none; }
+    .maj { order: 4; }
+  }
+
   /* ---------- bandeau défilant */
   .bandeau { background: var(--abysse); overflow: hidden; height: 44px; display: flex; align-items: center; }
   .piste { display: flex; white-space: nowrap; width: max-content; animation: defile 90s linear infinite; }
@@ -145,6 +163,13 @@
 
 <header>
   <a class="logo" href="#liste" aria-label="LePourcent — accueil"><img src="logo.png" alt="LePourcent"></a>
+  <div class="recherche" role="search">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+    <input id="recherche" type="search" placeholder="Rechercher une action (ex : LVMH, AIR…)" autocomplete="off"
+      aria-label="Rechercher une action" role="combobox" aria-expanded="false" aria-controls="resultats" aria-autocomplete="list">
+    <kbd aria-hidden="true">/</kbd>
+    <ul id="resultats" role="listbox" hidden></ul>
+  </div>
   <div class="maj" id="maj">
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
     <span>Chargement…</span>
@@ -641,6 +666,81 @@ $("#form-compte").addEventListener("submit", async (e) => {
     await requete(sb.from("profiles").update({ telegram_chat_id: valeur ? Number(valeur) : null }).eq("id", etat.user.id));
     msg.className = "message gain"; msg.textContent = "Enregistré : le rapport arrivera ce soir vers 17h45.";
   } catch (err) { msg.className = "message perte"; msg.textContent = err.message; }
+});
+
+// ---------------------------------------------------------------- recherche
+const champ = $("#recherche"), liste = $("#resultats");
+const simplifier = (s) => String(s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+let trouves = [], choix = 0;
+
+function surligner(texte, q) {
+  const i = simplifier(texte).indexOf(q);
+  if (i < 0 || !q) return esc(texte);
+  return esc(texte.slice(0, i)) + "<mark>" + esc(texte.slice(i, i + q.length)) + "</mark>" + esc(texte.slice(i + q.length));
+}
+
+function chercher() {
+  const q = simplifier(champ.value.trim());
+  if (!q) return fermerRecherche();
+  const score = (t) => {
+    const nom = simplifier(nomDe(t)), code = simplifier(etat.actions[t].code);
+    if (code === q || nom.startsWith(q)) return 0;
+    if (code.startsWith(q) || nom.split(/[\s-]/).some((m) => m.startsWith(q))) return 1;
+    return nom.includes(q) ? 2 : 9;
+  };
+  trouves = Object.keys(etat.actions).filter((t) => score(t) < 9)
+    .sort((a, b) => score(a) - score(b) || parNom(a, b)).slice(0, 8);
+  choix = 0;
+  liste.innerHTML = trouves.length
+    ? trouves.map((t, i) => {
+        const p = etat.jour[t]?.pct;
+        return `<li role="option" id="res-${i}" aria-selected="${i === choix}" data-ticker="${esc(t)}">
+          <span>${etat.mine.has(t) ? etoile("#1E6EEB") + " " : ""}${surligner(nomDe(t), q)}<span class="code">${esc(etat.actions[t].code)}</span></span>
+          <b class="num ${classe(p)}">${fmtPct(p)}</b></li>`;
+      }).join("")
+    : `<li class="muted" aria-disabled="true">Aucune action trouvée dans le CAC 40</li>`;
+  liste.hidden = false;
+  champ.setAttribute("aria-expanded", "true");
+  champ.setAttribute("aria-activedescendant", trouves.length ? "res-0" : "");
+}
+
+function surlignerChoix() {
+  liste.querySelectorAll("li[role=option]").forEach((li, i) => li.setAttribute("aria-selected", String(i === choix)));
+  champ.setAttribute("aria-activedescendant", "res-" + choix);
+}
+
+function fermerRecherche() {
+  liste.hidden = true;
+  champ.setAttribute("aria-expanded", "false");
+  trouves = [];
+}
+
+function allerA(t) {
+  location.hash = `#action/${encodeURIComponent(t)}`;
+  champ.value = "";
+  fermerRecherche();
+  champ.blur();
+}
+
+champ.addEventListener("input", chercher);
+champ.addEventListener("focus", () => champ.value && chercher());
+champ.addEventListener("blur", () => setTimeout(fermerRecherche, 150));
+champ.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") { champ.value = ""; fermerRecherche(); champ.blur(); return; }
+  if (!trouves.length) return;
+  if (e.key === "ArrowDown") { e.preventDefault(); choix = (choix + 1) % trouves.length; surlignerChoix(); }
+  if (e.key === "ArrowUp") { e.preventDefault(); choix = (choix - 1 + trouves.length) % trouves.length; surlignerChoix(); }
+  if (e.key === "Enter") { e.preventDefault(); allerA(trouves[choix]); }
+});
+liste.addEventListener("mousedown", (e) => {
+  const li = e.target.closest("li[data-ticker]");
+  if (li) { e.preventDefault(); allerA(li.dataset.ticker); }
+});
+// Raccourci : la touche « / » place le curseur dans la recherche
+document.addEventListener("keydown", (e) => {
+  if (e.key === "/" && !/INPUT|TEXTAREA/.test(document.activeElement?.tagName) && !document.querySelector("dialog[open]")) {
+    e.preventDefault(); champ.focus();
+  }
 });
 
 // ---------------------------------------------------------------- démarrage
