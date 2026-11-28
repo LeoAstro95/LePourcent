@@ -1,0 +1,39 @@
+name: Mise à jour du soir
+
+on:
+  schedule:
+    # GitHub compte en heure UTC. On lance 2 fois du lundi au vendredi :
+    #  - 15:45 UTC = 17:45 à Paris en heure d'été
+    #  - 16:45 UTC = 17:45 à Paris en heure d'hiver
+    # Le script ne garde que le passage qui tombe après 17h35 à Paris
+    # et ignore le second (déjà fait aujourd'hui).
+    - cron: "45 15 * * 1-5"
+    - cron: "45 16 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Forcer l'exécution (test)"
+        type: boolean
+        default: true
+
+jobs:
+  maj:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: Lancer la mise à jour
+        working-directory: scripts
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        run: python maj_soir.py ${{ (github.event_name == 'workflow_dispatch' && inputs.force) && '--force' || '' }}
