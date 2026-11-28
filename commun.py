@@ -63,7 +63,7 @@ def telecharger(tickers: list, periode: str, intervalle: str) -> dict:
         group_by="ticker",
         auto_adjust=False,
         progress=False,
-        threads=True,
+        threads=False,
     )
     resultat = {}
     for t in tickers:
