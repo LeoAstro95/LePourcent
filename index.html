@@ -1,0 +1,673 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LePourcent — suivi des actions du CAC 40</title>
+<link rel="icon" href="logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --abysse: #0B1528;
+    --electrique: #1E6EEB;
+    --electrique-fonce: #1858C4;
+    --emeraude: #10B981;
+    --corail: #EF4444;
+    --gain: #047857;      /* vert lisible sur fond blanc */
+    --perte: #B91C1C;     /* rouge lisible sur fond blanc */
+    --perle: #F8FAFC;
+    --blanc: #FFFFFF;
+    --bord: #E2E8F0;
+    --bord-doux: #F1F5F9;
+    --texte-2: #475569;
+    --texte-3: #64748B;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--perle); color: var(--abysse); font: 15px/1.5 Inter, system-ui, sans-serif; }
+  a { color: var(--electrique); }
+  button { font: inherit; cursor: pointer; }
+  h1, h2 { font-family: "Space Grotesk", sans-serif; margin: 0; }
+  h1 { font-size: 34px; }
+  h2 { font-size: 20px; }
+  .num { font-variant-numeric: tabular-nums; }
+  .gain { color: var(--gain); } .perte { color: var(--perte); }
+  .muted { color: var(--texte-2); } .small { font-size: 13px; }
+
+  /* ---------- en-tête */
+  header { background: var(--blanc); border-bottom: 1px solid var(--bord); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 10px 32px; }
+  header .logo img { height: 40px; display: block; }
+  .maj { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--texte-2); }
+  .compte { display: flex; align-items: center; gap: 12px; }
+  .btn { height: 44px; padding: 0 18px; border-radius: 10px; border: 0; font-weight: 600; display: inline-flex; align-items: center; gap: 8px; }
+  .btn-bleu { background: var(--electrique); color: #fff; } .btn-bleu:hover { background: var(--electrique-fonce); }
+  .btn-clair { background: #EAF1FD; color: var(--electrique); border: 1px solid #BFD4FA; }
+  .btn-ligne { background: var(--blanc); color: var(--abysse); border: 1px solid #CBD5E1; }
+  .avatar { width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--abysse); color: #fff; font: 700 16px "Space Grotesk", sans-serif; }
+
+  /* ---------- bandeau défilant */
+  .bandeau { background: var(--abysse); overflow: hidden; height: 44px; display: flex; align-items: center; }
+  .piste { display: flex; white-space: nowrap; width: max-content; animation: defile 90s linear infinite; }
+  .bandeau:hover .piste { animation-play-state: paused; }
+  @keyframes defile { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+  @media (prefers-reduced-motion: reduce) { .piste { animation: none; } }
+  .piste a { display: flex; align-items: center; gap: 8px; padding: 0 22px; border-right: 1px solid rgba(255,255,255,.12); color: var(--perle); font-weight: 600; font-size: 14px; text-decoration: none; }
+  .piste .up { color: var(--emeraude); } .piste .down { color: #F87171; }
+
+  /* ---------- mise en page */
+  .page { display: flex; flex-wrap: wrap; min-height: calc(100vh - 110px); }
+  nav { flex: 1 1 260px; max-width: 100%; background: var(--abysse); color: var(--perle); padding: 20px 12px 32px; display: flex; flex-direction: column; gap: 4px; }
+  nav .onglet { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 10px; color: #CBD5E1; font-weight: 600; text-decoration: none; }
+  nav .onglet:hover, nav .action:hover { background: rgba(255,255,255,.08); }
+  nav .onglet.actif { background: var(--electrique); color: #fff; }
+  nav summary.titre { cursor: pointer; min-height: 32px; list-style-position: inside; }
+  nav .titre { margin: 20px 12px 8px; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #94A3B8; }
+  nav .action { display: flex; justify-content: space-between; gap: 8px; padding: 8px 12px; border-radius: 8px; color: var(--perle); text-decoration: none; font-size: 14px; }
+  nav .action.actif { background: rgba(30,110,235,.35); }
+  nav .action .up { color: var(--emeraude); } nav .action .down { color: #F87171; }
+  main { flex: 999 1 560px; min-width: 0; padding: 32px 40px 48px; }
+  .contenu { max-width: 1080px; display: flex; flex-direction: column; gap: 24px; }
+  @media (max-width: 700px) { main { padding: 24px 16px 40px; } header { padding: 10px 16px; } h1 { font-size: 28px; } .page { min-height: 0; align-content: flex-start; } nav { padding-bottom: 12px; } }
+
+  /* ---------- cartes */
+  .carte { background: var(--blanc); border: 1px solid var(--bord); border-radius: 16px; padding: 24px; }
+  .grille { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+  .entete { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; }
+  .pastille { font-weight: 700; padding: 6px 10px; border-radius: 8px; }
+  .pastille.gain { background: #D1FAE5; } .pastille.perte { background: #FEE2E2; }
+  .barres { display: flex; align-items: flex-end; gap: 6px; height: 50px; }
+  .barres div { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; color: var(--texte-3); }
+  .barres span.b { width: 100%; border-radius: 4px; }
+  .lien-nom { font-weight: 600; font-size: 17px; color: var(--abysse); text-decoration: underline; text-decoration-color: #CBD5E1; text-underline-offset: 4px; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+  th { color: var(--texte-3); font-weight: 600; padding: 10px 8px; border-bottom: 1px solid var(--bord); text-align: right; }
+  td { padding: 11px 8px; border-bottom: 1px solid var(--bord-doux); text-align: right; }
+  th:first-child, td:first-child { text-align: left; }
+  tbody tr:hover { background: var(--bord-doux); }
+  .defile-x { overflow-x: auto; }
+  .jauge { display: flex; height: 10px; min-width: 160px; }
+  .jauge > div { flex: 1; display: flex; }
+  .jauge > div:first-child { justify-content: flex-end; }
+  .jauge .axe { flex: 0 0 1px; background: #CBD5E1; }
+
+  /* ---------- actualités */
+  .actus { background: var(--blanc); border: 1px solid var(--bord); border-radius: 16px; overflow: hidden; }
+  .actu { display: flex; align-items: center; gap: 24px; padding: 22px 28px; border-top: 1px solid var(--bord-doux); color: var(--abysse); text-decoration: none; }
+  .actu:first-child { border-top: 0; }
+  .actu:hover { background: var(--bord-doux); }
+  .actu .quand { flex: 0 0 64px; text-align: center; }
+  .actu .quand b { display: block; font: 700 20px "Space Grotesk", sans-serif; }
+  .actu .quand span { font-size: 12px; color: var(--texte-3); }
+  .actu .corps { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+  .actu .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 13px; color: var(--texte-2); }
+  .etiquette { background: #EAF1FD; color: var(--electrique); font-weight: 600; padding: 4px 10px; border-radius: 6px; }
+  .actu .titre { font-weight: 600; font-size: 18px; line-height: 1.35; }
+  @media (max-width: 700px) { .actu { padding: 18px 16px; gap: 14px; } .actu .titre { font-size: 16px; } }
+
+  /* ---------- page action */
+  .chiffres { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 32px; }
+  .chiffres .gros { font: 700 40px "Space Grotesk", sans-serif; }
+  .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; margin-left: auto; }
+  .stats b { display: block; font-size: 17px; }
+  .periodes { display: flex; gap: 6px; background: var(--bord-doux); padding: 4px; border-radius: 12px; }
+  .periodes a { min-height: 40px; padding: 0 14px; border-radius: 9px; display: flex; align-items: center; font-weight: 600; color: var(--texte-2); text-decoration: none; }
+  .periodes a.actif { background: var(--blanc); color: var(--abysse); box-shadow: 0 1px 3px rgba(11,21,40,.15); }
+  .graphe { display: flex; gap: 10px; }
+  .graphe .axe-y { display: flex; flex-direction: column; justify-content: space-between; font-size: 12px; color: var(--texte-3); padding: 4px 0 26px; text-align: right; min-width: 56px; }
+  .graphe .zone { flex: 1; min-width: 0; position: relative; }
+  .graphe svg { width: 100%; height: 280px; display: block; }
+  .axe-x { display: flex; justify-content: space-between; font-size: 12px; color: var(--texte-3); margin-top: 8px; }
+  .bulle { position: absolute; top: 0; transform: translateX(-50%); background: var(--abysse); color: #fff; font-size: 12px; padding: 4px 8px; border-radius: 6px; white-space: nowrap; pointer-events: none; display: none; }
+  .repere { position: absolute; top: 0; bottom: 30px; width: 1px; background: #94A3B8; pointer-events: none; display: none; }
+
+  /* ---------- hebdo */
+  .pilules { display: flex; flex-wrap: wrap; gap: 8px; }
+  .pilules a { height: 44px; padding: 0 16px; border-radius: 22px; display: flex; align-items: center; font-weight: 600; text-decoration: none; background: var(--blanc); color: var(--abysse); border: 1px solid #CBD5E1; }
+  .pilules a.actif { background: var(--abysse); color: #fff; border-color: var(--abysse); }
+  .rang { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-top: 1px solid var(--bord-doux); }
+  .rang .n { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; }
+  .rang .nom { flex: 1; font-weight: 600; color: var(--abysse); text-decoration: none; }
+
+  /* ---------- fenêtres */
+  dialog { border: 0; border-radius: 16px; padding: 28px; width: min(420px, 92vw); box-shadow: 0 20px 60px rgba(11,21,40,.3); }
+  dialog::backdrop { background: rgba(11,21,40,.55); }
+  dialog form { display: flex; flex-direction: column; gap: 14px; }
+  label { font-weight: 600; font-size: 14px; display: flex; flex-direction: column; gap: 6px; }
+  input { height: 44px; padding: 0 12px; border: 1px solid #CBD5E1; border-radius: 10px; font: inherit; }
+  input:focus { outline: 2px solid var(--electrique); outline-offset: 1px; }
+  .message { font-size: 14px; min-height: 20px; }
+  .vide { text-align: center; padding: 40px 24px; }
+  .chargement { color: var(--texte-3); padding: 40px 0; }
+</style>
+</head>
+<body>
+
+<header>
+  <a class="logo" href="#liste" aria-label="LePourcent — accueil"><img src="logo.png" alt="LePourcent"></a>
+  <div class="maj" id="maj">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+    <span>Chargement…</span>
+  </div>
+  <div class="compte" id="compte"></div>
+</header>
+
+<div class="bandeau" aria-label="Variations du jour"><div class="piste" id="bandeau"></div></div>
+
+<div class="page">
+  <nav id="menu" aria-label="Menu principal"></nav>
+  <main><div class="contenu" id="vue"><p class="chargement">Chargement…</p></div></main>
+</div>
+
+<dialog id="fenetre-connexion">
+  <form id="form-connexion">
+    <h2>Connexion</h2>
+    <p class="muted small" style="margin:0">Connecte-toi pour retrouver ta liste de suivi.</p>
+    <label>E-mail <input type="email" name="email" required autocomplete="email"></label>
+    <label>Mot de passe <input type="password" name="mdp" required minlength="6" autocomplete="current-password"></label>
+    <p class="message" id="msg-connexion"></p>
+    <button class="btn btn-bleu" type="submit" value="connexion">Se connecter</button>
+    <button class="btn btn-ligne" type="submit" value="inscription">Créer un compte</button>
+    <button class="btn btn-ligne" type="button" id="fermer-connexion">Annuler</button>
+  </form>
+</dialog>
+
+<dialog id="fenetre-compte">
+  <form id="form-compte">
+    <h2>Mon compte</h2>
+    <p class="muted small" id="compte-email" style="margin:0"></p>
+    <label>Mon chat_id Telegram
+      <input type="text" name="chat" inputmode="numeric" pattern="[0-9]*" placeholder="ex : 9183117975">
+    </label>
+    <p class="muted small" style="margin:0">Écris d'abord au bot LePourcent sur Telegram : le rapport du soir arrivera dans cette conversation.</p>
+    <p class="message" id="msg-compte"></p>
+    <button class="btn btn-bleu" type="submit">Enregistrer</button>
+    <button class="btn btn-ligne" type="button" id="deconnexion">Se déconnecter</button>
+    <button class="btn btn-ligne" type="button" id="fermer-compte">Fermer</button>
+  </form>
+</dialog>
+
+<script type="module">
+import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+
+// =====================================================================
+// CONFIGURATION — à remplir (ces deux valeurs peuvent être publiques)
+//   Supabase > Project Settings > Data API : URL
+//   Supabase > Project Settings > API Keys : publishable key (sb_publishable_…)
+//   ⚠️ JAMAIS la clé secrète ici.
+// =====================================================================
+const SUPABASE_URL = "https://ocshbcxjaqiveapmrhua.supabase.co";
+const SUPABASE_CLE_PUBLIQUE = "sb_publishable_VlcCtNs45rmdJia2ffr9mQ_gGRbuLrD";
+
+const sb = createClient(SUPABASE_URL, SUPABASE_CLE_PUBLIQUE);
+
+// ---------------------------------------------------------------- état
+const etat = {
+  actions: {},      // ticker -> { code, nom }
+  dernierJour: null,
+  jour: {},         // ticker -> ligne cours_jour du dernier jour
+  user: null,
+  mine: new Set(),  // tickers de ma liste
+};
+
+// ---------------------------------------------------------------- outils
+const $ = (s) => document.querySelector(s);
+const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const num = (v) => (v === null || v === undefined ? null : Number(v));
+const fmtPct = (v) => (v === null || v === undefined || isNaN(v) ? "n.c." : (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(2).replace(".", ",") + " %");
+const fmtEur = (v) => (v === null || v === undefined ? "n.c." : Number(v).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €");
+const fmtNb = (v) => Number(v).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const classe = (v) => ((v ?? 0) >= 0 ? "gain" : "perte");
+const sens = (v) => ((v ?? 0) >= 0 ? "up" : "down");
+const dateObj = (iso) => new Date(iso + "T12:00:00");
+const isoJour = (d) => d.toISOString().slice(0, 10);
+const ajouterJours = (iso, n) => { const d = dateObj(iso); d.setDate(d.getDate() + n); return isoJour(d); };
+const lundiDe = (iso) => { const d = dateObj(iso); const j = (d.getDay() + 6) % 7; d.setDate(d.getDate() - j); return isoJour(d); };
+const jourCourt = (iso) => dateObj(iso).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric" });
+const jourLong = (iso) => dateObj(iso).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+const etoile = (couleur, taille = 12) => `<svg width="${taille}" height="${taille}" viewBox="0 0 24 24" fill="${couleur}" aria-hidden="true"><path d="M12 2l3 7 7 .6-5.3 4.7 1.6 7.2L12 17.8 5.7 21.5l1.6-7.2L2 9.6 9 9z"/></svg>`;
+const nomDe = (t) => etat.actions[t]?.nom ?? t;
+const parNom = (a, b) => nomDe(a).localeCompare(nomDe(b), "fr");
+const lienSur = (u) => (/^https?:\/\//i.test(u) ? u : "#");
+
+async function requete(promesse) {
+  const { data, error } = await promesse;
+  if (error) { console.error(error); throw new Error(error.message); }
+  return data;
+}
+
+// ---------------------------------------------------------------- chargement
+async function chargerBase() {
+  const actions = await requete(sb.from("actions").select("ticker,code,nom").eq("actif", true));
+  actions.forEach((a) => (etat.actions[a.ticker] = a));
+
+  const dernier = await requete(sb.from("cours_jour").select("jour").order("jour", { ascending: false }).limit(1));
+  etat.dernierJour = dernier[0]?.jour ?? null;
+  if (etat.dernierJour) {
+    const lignes = await requete(sb.from("cours_jour").select("ticker,cloture,variation_pct").eq("jour", etat.dernierJour));
+    lignes.forEach((l) => (etat.jour[l.ticker] = { cloture: num(l.cloture), pct: num(l.variation_pct) }));
+  }
+}
+
+async function chargerMaListe() {
+  etat.mine = new Set();
+  if (!etat.user) return;
+  const lignes = await requete(sb.from("watchlist").select("ticker"));
+  lignes.forEach((l) => etat.mine.add(l.ticker));
+}
+
+// ---------------------------------------------------------------- en-tête, bandeau, menu
+function dessinerEntete() {
+  $("#maj span").textContent = etat.dernierJour ? `Clôture du ${jourLong(etat.dernierJour)} · mise à jour vers 17h45` : "Pas encore de données";
+  $("#compte").innerHTML = etat.user
+    ? `<button class="avatar" id="btn-compte" aria-label="Mon compte">${esc((etat.user.email || "?")[0].toUpperCase())}</button>`
+    : `<button class="btn btn-bleu" id="btn-connexion">Se connecter</button>`;
+  $("#btn-compte")?.addEventListener("click", ouvrirCompte);
+  $("#btn-connexion")?.addEventListener("click", ouvrirConnexion);
+}
+
+function dessinerBandeau() {
+  const tous = Object.keys(etat.actions).sort(parNom);
+  const ordre = [...tous.filter((t) => etat.mine.has(t)), ...tous.filter((t) => !etat.mine.has(t))];
+  const items = ordre.map((t) => {
+    const p = etat.jour[t]?.pct;
+    return `<a href="#action/${encodeURIComponent(t)}">${etat.mine.has(t) ? etoile("#F8FAFC") : ""}${esc(nomDe(t))} <span class="num ${sens(p)}">${fmtPct(p)}</span></a>`;
+  }).join("");
+  $("#bandeau").innerHTML = items + items; // doublé pour une boucle sans saut
+}
+
+function dessinerMenu(route) {
+  const onglets = [
+    ["liste", "Ma liste", '<path d="M12 2l3 7 7 .6-5.3 4.7 1.6 7.2L12 17.8 5.7 21.5l1.6-7.2L2 9.6 9 9z"/>'],
+    ["classement", "Classement du jour", '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>'],
+    ["hebdo", "Top & Flop hebdo", '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'],
+  ];
+  const tous = Object.keys(etat.actions).sort(parNom);
+  $("#menu").innerHTML =
+    onglets.map(([id, label, icone]) =>
+      `<a class="onglet ${route.vue === id ? "actif" : ""}" href="#${id}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icone}</svg>${label}</a>`
+    ).join("") +
+    // Sur téléphone, la liste des 40 actions est repliée pour ne pas cacher la page
+    `<details class="liste-actions" ${window.innerWidth > 700 ? "open" : ""}><summary class="titre">CAC 40 · ${tous.length} actions</summary>` +
+    tous.map((t) => {
+      const p = etat.jour[t]?.pct;
+      const actif = route.vue === "action" && route.ticker === t;
+      return `<a class="action ${actif ? "actif" : ""}" href="#action/${encodeURIComponent(t)}"><span>${esc(nomDe(t))} ${etat.mine.has(t) ? etoile("#60A5FA", 11) : ""}</span><span class="num ${sens(p)}">${fmtPct(p)}</span></a>`;
+    }).join("") + `</details>`;
+}
+
+// ---------------------------------------------------------------- actualités
+function blocActus(articles, avecEtiquette) {
+  if (!articles.length) return `<div class="carte muted">Aucun article récent pour l'instant.</div>`;
+  return `<div class="actus">${articles.map((a) => {
+    const d = new Date(a.publie_le);
+    const heure = d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }).replace(":", "h");
+    const jour = d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+    return `<a class="actu" href="${esc(lienSur(a.url))}" target="_blank" rel="noopener noreferrer">
+      <span class="quand num"><b>${heure}</b><span>${jour}</span></span>
+      <span class="corps">
+        <span class="meta">${avecEtiquette ? `<span class="etiquette">${esc(nomDe(a.ticker))}</span>` : ""}${esc(a.source || "")}</span>
+        <span class="titre">${esc(a.titre)}</span>
+      </span>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1E6EEB" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M8 7h9v9"/></svg>
+    </a>`;
+  }).join("")}</div>`;
+}
+
+// ---------------------------------------------------------------- vue : Ma liste
+async function vueListe() {
+  if (!etat.user) {
+    return `<h1>Ma liste</h1>
+      <div class="carte vide"><p>Connecte-toi pour retrouver les actions que tu suis et leur % de chaque jour.</p>
+      <button class="btn btn-bleu" data-action="connexion">Se connecter</button></div>`;
+  }
+  const mine = [...etat.mine].sort(parNom);
+  if (!mine.length) {
+    return `<h1>Ma liste</h1>
+      <div class="carte vide"><p>Ta liste est vide. Ouvre une action dans le menu de gauche et clique sur « Ajouter à ma liste ».</p></div>`;
+  }
+  const depuis = ajouterJours(etat.dernierJour, -14);
+  const [histo, actus] = await Promise.all([
+    requete(sb.from("cours_jour").select("ticker,jour,variation_pct").in("ticker", mine).gte("jour", depuis).order("jour")),
+    requete(sb.from("actualites").select("ticker,titre,source,url,publie_le").in("ticker", mine).order("publie_le", { ascending: false }).limit(8)),
+  ]);
+  const parTicker = {};
+  histo.forEach((l) => (parTicker[l.ticker] ??= []).push({ jour: l.jour, pct: num(l.variation_pct) }));
+
+  const pcts = mine.map((t) => etat.jour[t]?.pct).filter((v) => v !== null && v !== undefined);
+  const moyenne = pcts.length ? pcts.reduce((a, b) => a + b, 0) / pcts.length : null;
+
+  const lundi = lundiDe(etat.dernierJour);
+  const joursSemaine = [...new Set(histo.map((l) => l.jour))].filter((j) => j >= lundi).sort();
+
+  const cartes = mine.map((t) => {
+    const j = etat.jour[t] || {};
+    const cinq = (parTicker[t] || []).slice(-5);
+    const barres = cinq.map((b) => {
+      const h = Math.max(6, Math.round((Math.abs(b.pct ?? 0) / 3) * 34));
+      return `<div><span class="b" style="height:${Math.min(h, 34)}px;background:${(b.pct ?? 0) >= 0 ? "var(--emeraude)" : "var(--corail)"}" title="${esc(jourCourt(b.jour))} : ${fmtPct(b.pct)}"></span>${esc(jourCourt(b.jour).slice(0, 1).toUpperCase())}</div>`;
+    }).join("");
+    return `<div class="carte" style="padding:20px;display:flex;flex-direction:column;gap:14px">
+      <div><a class="lien-nom" href="#action/${encodeURIComponent(t)}">${esc(nomDe(t))}</a>
+      <div class="small muted">${esc(etat.actions[t]?.code)} · Euronext Paris</div></div>
+      <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px">
+        <span class="num" style="font:700 28px 'Space Grotesk',sans-serif">${fmtEur(j.cloture)}</span>
+        <span class="pastille num ${classe(j.pct)}">${fmtPct(j.pct)}</span>
+      </div>
+      <div class="barres" aria-label="Variations des 5 derniers jours">${barres}</div>
+    </div>`;
+  }).join("");
+
+  const tableau = `<section class="carte">
+    <h2>Mes % jour par jour</h2>
+    <p class="muted small" style="margin:4px 0 16px">Semaine du ${esc(dateObj(lundi).toLocaleDateString("fr-FR", { day: "numeric", month: "long" }))}</p>
+    <div class="defile-x"><table>
+      <thead><tr><th>Action</th>${joursSemaine.map((j) => `<th>${esc(jourCourt(j))}</th>`).join("")}</tr></thead>
+      <tbody>${mine.map((t) => {
+        const parJour = Object.fromEntries((parTicker[t] || []).map((l) => [l.jour, l.pct]));
+        return `<tr><td><b>${esc(nomDe(t))}</b></td>${joursSemaine.map((j) => `<td class="${classe(parJour[j])}"><b>${fmtPct(parJour[j])}</b></td>`).join("")}</tr>`;
+      }).join("")}</tbody>
+    </table></div>
+  </section>`;
+
+  return `<div class="entete">
+      <div><h1>Ma liste</h1><p class="muted" style="margin:6px 0 0">Variation du jour à la clôture de la Bourse de Paris · ${mine.length} action${mine.length > 1 ? "s" : ""} suivie${mine.length > 1 ? "s" : ""}</p></div>
+      <div class="carte" style="padding:12px 18px;display:flex;align-items:center;gap:14px">
+        <span class="small muted">Moyenne de ma liste</span>
+        <span class="num ${classe(moyenne)}" style="font:700 22px 'Space Grotesk',sans-serif">${fmtPct(moyenne)}</span>
+      </div>
+    </div>
+    <div class="grille">${cartes}</div>
+    ${joursSemaine.length ? tableau : ""}
+    <section style="display:flex;flex-direction:column;gap:14px">
+      <div class="entete" style="align-items:baseline"><h2>Actualités de ma liste</h2><span class="small muted">Le lien ouvre l'article sur le site d'origine</span></div>
+      ${blocActus(actus, true)}
+    </section>`;
+}
+
+// ---------------------------------------------------------------- vue : Classement
+async function vueClassement() {
+  const lignes = Object.keys(etat.actions)
+    .filter((t) => etat.jour[t])
+    .sort((a, b) => (etat.jour[b].pct ?? -999) - (etat.jour[a].pct ?? -999));
+  const max = Math.max(0.01, ...lignes.map((t) => Math.abs(etat.jour[t].pct ?? 0)));
+  return `<div><h1>Classement du jour</h1>
+    <p class="muted" style="margin:6px 0 0">Les actions du CAC 40, du plus fort gain à la plus forte baisse · clôture du ${esc(jourLong(etat.dernierJour))}</p></div>
+    <section class="carte defile-x" style="padding:8px 16px">
+      <table><thead><tr><th style="width:48px">Rang</th><th style="text-align:left">Action</th><th>Clôture</th><th>% du jour</th><th style="width:34%"><span style="position:absolute;left:-9999px">Graphique</span></th></tr></thead>
+      <tbody>${lignes.map((t, i) => {
+        const { cloture, pct } = etat.jour[t];
+        const w = Math.round((Math.abs(pct ?? 0) / max) * 100) + "%";
+        return `<tr>
+          <td class="muted"><b>${i + 1}</b></td>
+          <td style="text-align:left"><a class="lien-nom" style="font-size:14px" href="#action/${encodeURIComponent(t)}">${esc(nomDe(t))}</a> ${etat.mine.has(t) ? etoile("#1E6EEB") : ""}</td>
+          <td>${fmtEur(cloture)}</td>
+          <td class="${classe(pct)}"><b>${fmtPct(pct)}</b></td>
+          <td><div class="jauge"><div><span style="width:${(pct ?? 0) < 0 ? w : "0%"};background:var(--corail);border-radius:4px 0 0 4px"></span></div><span class="axe"></span><div><span style="width:${(pct ?? 0) >= 0 ? w : "0%"};background:var(--emeraude);border-radius:0 4px 4px 0"></span></div></div></td>
+        </tr>`;
+      }).join("")}</tbody></table>
+    </section>`;
+}
+
+// ---------------------------------------------------------------- vue : Top & Flop hebdo
+async function vueHebdo(semaineDemandee) {
+  const dates = await requete(sb.from("bilans_hebdo").select("semaine_debut").order("semaine_debut", { ascending: false }).limit(600));
+  const semaines = [...new Set(dates.map((d) => d.semaine_debut))].slice(0, 10);
+  if (!semaines.length) return `<h1>Top &amp; Flop hebdo</h1><div class="carte vide">Pas encore de bilan : le premier arrive vendredi soir.</div>`;
+  const semaine = semaines.includes(semaineDemandee) ? semaineDemandee : semaines[0];
+  const lignes = await requete(sb.from("bilans_hebdo").select("ticker,variation_pct").eq("semaine_debut", semaine));
+  const tri = lignes.map((l) => ({ t: l.ticker, v: num(l.variation_pct) })).sort((a, b) => b.v - a.v);
+  const etiquette = (s) => {
+    const fin = ajouterJours(s, 4);
+    const f = (iso, opt) => dateObj(iso).toLocaleDateString("fr-FR", opt);
+    return `${f(s, { day: "numeric" })} – ${f(fin, { day: "numeric", month: "short" })}`;
+  };
+  const rang = (r, i, fond, couleur) => `<div class="rang">
+      <span class="n" style="background:${fond};color:${couleur}">${i + 1}</span>
+      <a class="nom" href="#action/${encodeURIComponent(r.t)}">${esc(nomDe(r.t))}</a>
+      <b class="num ${classe(r.v)}">${fmtPct(r.v)}</b></div>`;
+  const maListe = tri.filter((r) => etat.mine.has(r.t)).sort((a, b) => parNom(a.t, b.t));
+
+  return `<div><h1>Top &amp; Flop hebdo</h1><p class="muted" style="margin:6px 0 0">Le bilan de chaque vendredi soir, sur les actions du CAC 40</p></div>
+    <div class="pilules" role="group" aria-label="Choisir une semaine">${semaines.map((s, i) =>
+      `<a class="${s === semaine ? "actif" : ""}" href="#hebdo/${s}">${i === 0 ? "Dernière semaine · " : ""}${esc(etiquette(s))}</a>`).join("")}</div>
+    <div class="grille" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr))">
+      <section class="carte"><h2 style="margin-bottom:12px">🏆 Top 3 de la semaine</h2>${tri.slice(0, 3).map((r, i) => rang(r, i, "#D1FAE5", "var(--gain)")).join("")}</section>
+      <section class="carte"><h2 style="margin-bottom:12px">📉 Flop 3 de la semaine</h2>${tri.slice(-3).reverse().map((r, i) => rang(r, i, "#FEE2E2", "var(--perte)")).join("")}</section>
+    </div>
+    ${etat.user && maListe.length ? `<section class="carte"><h2 style="margin-bottom:12px">Ma liste sur la semaine</h2>${maListe.map((r) =>
+      `<div class="rang"><a class="nom" href="#action/${encodeURIComponent(r.t)}">${esc(nomDe(r.t))}</a><b class="num ${classe(r.v)}">${fmtPct(r.v)}</b></div>`).join("")}</section>` : ""}`;
+}
+
+// ---------------------------------------------------------------- vue : une action
+const PERIODES = {
+  "24h": { label: "24 h", nom: "sur la journée" },
+  "1m": { label: "1 mois", nom: "sur 1 mois", jours: 31 },
+  "6m": { label: "6 mois", nom: "sur 6 mois", jours: 183 },
+  "1a": { label: "1 an", nom: "sur 1 an", jours: 366 },
+};
+
+async function vueAction(ticker, periode) {
+  if (!etat.actions[ticker]) return `<div class="carte vide">Action introuvable.</div>`;
+  if (!PERIODES[periode]) periode = "1m";
+  const j = etat.jour[ticker] || {};
+
+  let points = [], base = null, labelsX = [];
+  if (periode === "24h") {
+    const lignes = await requete(sb.from("cours_intraday").select("instant,prix").eq("ticker", ticker).order("instant"));
+    points = lignes.map((l) => ({ x: new Date(l.instant), y: num(l.prix) }));
+    base = j.cloture && j.pct !== null && j.pct !== undefined ? j.cloture / (1 + j.pct / 100) : points[0]?.y;
+    const heure = (d) => d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }).replace(":", "h");
+    points.forEach((p) => (p.label = heure(p.x)));
+  } else {
+    const depuis = ajouterJours(etat.dernierJour, -PERIODES[periode].jours);
+    const lignes = await requete(sb.from("cours_jour").select("jour,cloture").eq("ticker", ticker).gte("jour", depuis).order("jour"));
+    points = lignes.map((l) => ({ x: dateObj(l.jour), y: num(l.cloture) }));
+    base = points[0]?.y;
+    const opt = periode === "1m" ? { day: "numeric", month: "short" } : { month: "short", year: "2-digit" };
+    points.forEach((p) => (p.label = p.x.toLocaleDateString("fr-FR", opt)));
+  }
+  const dernier = points.at(-1)?.y ?? j.cloture;
+  const pctPeriode = periode === "24h" ? j.pct : base ? (dernier / base - 1) * 100 : null;
+  const ys = points.map((p) => p.y);
+  const haut = ys.length ? Math.max(...ys) : null, bas = ys.length ? Math.min(...ys) : null;
+
+  const actus = await requete(sb.from("actualites").select("ticker,titre,source,url,publie_le").eq("ticker", ticker).order("publie_le", { ascending: false }).limit(6));
+  const suivie = etat.mine.has(ticker);
+
+  // ----- courbe SVG
+  let graphe = `<p class="muted">Pas encore de données pour cette période.</p>`;
+  if (points.length > 1) {
+    const min = Math.min(bas, base ?? bas), max = Math.max(haut, base ?? haut);
+    const marge = (max - min) * 0.08 || 1, top = max + marge, bot = min - marge;
+    const X = (i) => (i / (points.length - 1)) * 800;
+    const Y = (v) => 10 + ((top - v) / (top - bot)) * 260;
+    const ligne = points.map((p, i) => `${i ? "L" : "M"}${X(i).toFixed(1)},${Y(p.y).toFixed(1)}`).join(" ");
+    const hausse = (pctPeriode ?? 0) >= 0;
+    const idxX = [0, 0.25, 0.5, 0.75, 1].map((f) => Math.round(f * (points.length - 1)));
+    labelsX = idxX.map((i) => points[i].label);
+    graphe = `<div class="graphe">
+      <div class="axe-y num"><span>${fmtNb(top)}</span><span>${fmtNb((top + bot) / 2)}</span><span>${fmtNb(bot)}</span></div>
+      <div class="zone" id="zone-graphe">
+        <svg viewBox="0 0 800 280" preserveAspectRatio="none" role="img" aria-label="Courbe de ${esc(nomDe(ticker))} ${PERIODES[periode].nom} : ${fmtPct(pctPeriode)}">
+          <line x1="0" y1="${Y(base).toFixed(1)}" x2="800" y2="${Y(base).toFixed(1)}" stroke="#94A3B8" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>
+          <path d="${ligne} L800,270 L0,270 Z" fill="${hausse ? "rgba(16,185,129,.10)" : "rgba(239,68,68,.10)"}"/>
+          <path d="${ligne}" fill="none" stroke="${hausse ? "#10B981" : "#EF4444"}" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+        </svg>
+        <div class="repere" id="repere"></div><div class="bulle num" id="bulle"></div>
+        <div class="axe-x">${labelsX.map((l) => `<span>${esc(l)}</span>`).join("")}</div>
+      </div>
+    </div>
+    <p class="small muted" style="margin:12px 0 0">Ligne pointillée : cours au début de la période. Survole la courbe pour voir le cours.</p>`;
+    // on garde les points pour la bulle au survol
+    setTimeout(() => activerSurvol(points, base), 0);
+  }
+
+  return `<section class="carte" style="display:flex;flex-direction:column;gap:20px">
+      <div class="entete" style="align-items:flex-start">
+        <div><div class="small muted">${esc(etat.actions[ticker].code)} · Euronext Paris · CAC 40</div><h1 style="margin-top:4px">${esc(nomDe(ticker))}</h1></div>
+        <button class="btn ${suivie ? "btn-clair" : "btn-bleu"}" data-action="suivre" data-ticker="${esc(ticker)}">
+          ${etoile("currentColor", 16)} ${suivie ? "Dans ma liste · retirer" : "Ajouter à ma liste"}
+        </button>
+      </div>
+      <div class="chiffres num">
+        <div><div class="small muted">Clôture</div><div class="gros">${fmtEur(j.cloture)}</div></div>
+        <div><div class="small muted">Ce qu'elle a gagné · ${PERIODES[periode].nom}</div><div class="gros ${classe(pctPeriode)}">${fmtPct(pctPeriode)}</div></div>
+        <div class="stats">
+          <div><span class="small muted">% du jour</span><b class="${classe(j.pct)}">${fmtPct(j.pct)}</b></div>
+          <div><span class="small muted">Plus haut</span><b>${fmtEur(haut)}</b></div>
+          <div><span class="small muted">Plus bas</span><b>${fmtEur(bas)}</b></div>
+        </div>
+      </div>
+    </section>
+    <section class="carte" style="display:flex;flex-direction:column;gap:16px">
+      <div class="entete" style="align-items:center"><h2>Évolution du cours</h2>
+        <div class="periodes" role="group" aria-label="Période">${Object.entries(PERIODES).map(([k, p]) =>
+          `<a class="${k === periode ? "actif" : ""}" href="#action/${encodeURIComponent(ticker)}/${k}">${p.label}</a>`).join("")}</div>
+      </div>
+      ${graphe}
+    </section>
+    <section style="display:flex;flex-direction:column;gap:14px"><h2>Actualités · ${esc(nomDe(ticker))}</h2>${blocActus(actus, false)}</section>`;
+}
+
+function activerSurvol(points, base) {
+  const zone = $("#zone-graphe"); if (!zone) return;
+  const svg = zone.querySelector("svg"), bulle = $("#bulle"), repere = $("#repere");
+  svg.addEventListener("pointermove", (e) => {
+    const r = svg.getBoundingClientRect();
+    const f = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+    const p = points[Math.round(f * (points.length - 1))];
+    const x = f * r.width;
+    bulle.style.left = repere.style.left = x + "px";
+    bulle.style.display = repere.style.display = "block";
+    const ecart = base ? (p.y / base - 1) * 100 : null;
+    bulle.textContent = `${p.label} · ${fmtEur(p.y)} · ${fmtPct(ecart)}`;
+  });
+  svg.addEventListener("pointerleave", () => (bulle.style.display = repere.style.display = "none"));
+}
+
+// ---------------------------------------------------------------- navigation
+function lireRoute() {
+  const [vue, a, b] = decodeURIComponent(location.hash.slice(1)).split("/");
+  if (vue === "action") return { vue, ticker: a, periode: b || "1m" };
+  if (vue === "hebdo") return { vue, semaine: a };
+  if (vue === "classement") return { vue };
+  return { vue: "liste" };
+}
+
+async function afficher() {
+  const route = lireRoute();
+  dessinerMenu(route);
+  const vue = $("#vue");
+  if (!etat.dernierJour) { vue.innerHTML = `<div class="carte vide">Aucune donnée pour l'instant : lance l'import de l'historique.</div>`; return; }
+  vue.innerHTML = `<p class="chargement">Chargement…</p>`;
+  try {
+    if (route.vue === "action") vue.innerHTML = await vueAction(route.ticker, route.periode);
+    else if (route.vue === "classement") vue.innerHTML = await vueClassement();
+    else if (route.vue === "hebdo") vue.innerHTML = await vueHebdo(route.semaine);
+    else vue.innerHTML = await vueListe();
+  } catch (e) {
+    vue.innerHTML = `<div class="carte vide">Impossible de charger les données (${esc(e.message)}).</div>`;
+  }
+  window.scrollTo({ top: 0 });
+}
+
+// ---------------------------------------------------------------- actions utilisateur
+document.addEventListener("click", async (e) => {
+  const bouton = e.target.closest("[data-action]");
+  if (!bouton) return;
+  if (bouton.dataset.action === "connexion") ouvrirConnexion();
+  if (bouton.dataset.action === "suivre") {
+    if (!etat.user) return ouvrirConnexion();
+    const t = bouton.dataset.ticker;
+    bouton.disabled = true;
+    try {
+      if (etat.mine.has(t)) {
+        await requete(sb.from("watchlist").delete().eq("ticker", t).eq("user_id", etat.user.id));
+        etat.mine.delete(t);
+      } else {
+        await requete(sb.from("watchlist").insert({ user_id: etat.user.id, ticker: t }));
+        etat.mine.add(t);
+      }
+      dessinerBandeau();
+      await afficher();
+    } catch (err) {
+      alert("Impossible de modifier ta liste : " + err.message);
+      bouton.disabled = false;
+    }
+  }
+});
+
+function ouvrirConnexion() { $("#msg-connexion").textContent = ""; $("#fenetre-connexion").showModal(); }
+$("#fermer-connexion").addEventListener("click", () => $("#fenetre-connexion").close());
+
+$("#form-connexion").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = new FormData(e.target), email = f.get("email"), password = f.get("mdp");
+  const mode = e.submitter?.value || "connexion", msg = $("#msg-connexion");
+  msg.className = "message"; msg.textContent = "Un instant…";
+  const { error, data } = mode === "inscription"
+    ? await sb.auth.signUp({ email, password })
+    : await sb.auth.signInWithPassword({ email, password });
+  if (error) { msg.className = "message perte"; msg.textContent = traduireErreur(error.message); return; }
+  if (mode === "inscription" && !data.session) {
+    msg.className = "message gain"; msg.textContent = "Compte créé ! Clique sur le lien reçu par e-mail pour l'activer, puis connecte-toi.";
+    return;
+  }
+  $("#fenetre-connexion").close();
+});
+
+function traduireErreur(m) {
+  if (/Invalid login/i.test(m)) return "E-mail ou mot de passe incorrect.";
+  if (/already registered/i.test(m)) return "Un compte existe déjà avec cet e-mail.";
+  if (/Email not confirmed/i.test(m)) return "Confirme d'abord ton e-mail (lien reçu par mail).";
+  if (/at least 6/i.test(m)) return "Le mot de passe doit faire au moins 6 caractères.";
+  return m;
+}
+
+async function ouvrirCompte() {
+  $("#compte-email").textContent = etat.user?.email || "";
+  $("#msg-compte").textContent = "";
+  const profil = await requete(sb.from("profiles").select("telegram_chat_id").eq("id", etat.user.id).maybeSingle());
+  $("#form-compte").chat.value = profil?.telegram_chat_id ?? "";
+  $("#fenetre-compte").showModal();
+}
+$("#fermer-compte").addEventListener("click", () => $("#fenetre-compte").close());
+$("#deconnexion").addEventListener("click", async () => { await sb.auth.signOut(); $("#fenetre-compte").close(); });
+$("#form-compte").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const valeur = e.target.chat.value.trim(), msg = $("#msg-compte");
+  try {
+    await requete(sb.from("profiles").update({ telegram_chat_id: valeur ? Number(valeur) : null }).eq("id", etat.user.id));
+    msg.className = "message gain"; msg.textContent = "Enregistré : le rapport arrivera ce soir vers 17h45.";
+  } catch (err) { msg.className = "message perte"; msg.textContent = err.message; }
+});
+
+// ---------------------------------------------------------------- démarrage
+window.addEventListener("hashchange", afficher);
+
+sb.auth.onAuthStateChange(async (_evt, session) => {
+  const avant = etat.user?.id;
+  etat.user = session?.user ?? null;
+  if (avant === etat.user?.id || !etat.dernierJour) return;
+  // l'appel à Supabase est décalé pour ne pas bloquer le client d'authentification
+  setTimeout(async () => { await chargerMaListe(); dessinerEntete(); dessinerBandeau(); await afficher(); }, 0);
+});
+
+(async function demarrer() {
+  try {
+    const { data } = await sb.auth.getSession();
+    etat.user = data.session?.user ?? null;
+    await chargerBase();
+    await chargerMaListe();
+  } catch (e) {
+    $("#vue").innerHTML = `<div class="carte vide">Connexion à la base impossible : vérifie SUPABASE_URL et la clé publique en haut du fichier.<br><span class="small muted">${esc(e.message)}</span></div>`;
+    return;
+  }
+  dessinerEntete();
+  dessinerBandeau();
+  await afficher();
+})();
+</script>
+</body>
+</html>

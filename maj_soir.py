@@ -88,38 +88,53 @@ def maj_intraday(sb, tickers):
     print(f"Intraday : {len(lignes)} points")
 
 
-def maj_actualites(sb, actions):
+NAVIGATEUR = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+
+
+def lire_flux(url: str, t: str, source_par_defaut: str | None = None) -> list:
+    """Lit un flux RSS et renvoie des lignes pour la table actualites."""
+    flux = feedparser.parse(url, agent=NAVIGATEUR)
     lignes = []
+    for e in flux.entries[:ACTUS_PAR_ACTION]:
+        source = getattr(getattr(e, "source", None), "title", None) or source_par_defaut
+        titre = e.title
+        if source and titre.endswith(f" - {source}"):
+            titre = titre[: -len(f" - {source}")]
+        if not getattr(e, "published_parsed", None) or not getattr(e, "link", None):
+            continue
+        publie = datetime(*e.published_parsed[:6], tzinfo=timezone.utc)
+        lignes.append({"ticker": t, "titre": titre, "source": source, "url": e.link, "publie_le": publie.isoformat()})
+    return lignes
+
+
+def maj_actualites(sb, actions):
+    lignes, secours = [], 0
     for t, info in actions.items():
         requete = quote_plus(f'"{info["nom"]}" bourse when:7d')
-        url = f"https://news.google.com/rss/search?q={requete}&hl=fr&gl=FR&ceid=FR:fr"
-        flux = feedparser.parse(url)
-        for e in flux.entries[:ACTUS_PAR_ACTION]:
-            source = getattr(getattr(e, "source", None), "title", None)
-            titre = e.title
-            if source and titre.endswith(f" - {source}"):
-                titre = titre[: -len(f" - {source}")]
-            if not getattr(e, "published_parsed", None):
-                continue
-            publie = datetime(*e.published_parsed[:6], tzinfo=timezone.utc)
-            lignes.append(
-                {"ticker": t, "titre": titre, "source": source, "url": e.link, "publie_le": publie.isoformat()}
+        trouvees = lire_flux(f"https://news.google.com/rss/search?q={requete}&hl=fr&gl=FR&ceid=FR:fr", t)
+        if not trouvees:
+            # Google News a pu bloquer la requête : on essaie le flux Yahoo Finance
+            trouvees = lire_flux(
+                f"https://feeds.finance.yahoo.com/rss/2.0/headline?s={t}&region=FR&lang=fr-FR", t, "Yahoo Finance"
             )
-        time.sleep(1)  # on reste poli avec Google News
+            secours += 1 if trouvees else 0
+        lignes += trouvees
+        time.sleep(1)  # on reste poli avec les sites d'actualités
     # Un même article peut ressortir pour 2 actions : on garde la 1re occurrence
     uniques = list({l["url"]: l for l in reversed(lignes)}.values())
     par_lots(sb, "actualites", uniques, on_conflict="url")
     limite = (datetime.now(timezone.utc) - timedelta(days=ACTUS_JOURS_GARDES)).isoformat()
     sb.table("actualites").delete().lt("publie_le", limite).execute()
-    print(f"Actualités : {len(uniques)} articles")
+    print(f"Actualités : {len(uniques)} articles ({secours} action(s) via Yahoo en secours)")
 
 
 # ---------------------------------------------------------------- Telegram
-def envoyer_telegram(chat_id: int, texte: str) -> None:
+def envoyer_telegram(chat_id: int, texte: str) -> bool:
+    """Envoie le message et renvoie True seulement si Telegram l'a accepté."""
     token = os.environ.get("TELEGRAM_BOT_TOKEN")
     if not token:
         print("  (pas de TELEGRAM_BOT_TOKEN : message non envoyé)")
-        return
+        return False
     r = requests.post(
         f"https://api.telegram.org/bot{token}/sendMessage",
         json={"chat_id": chat_id, "text": texte, "parse_mode": "HTML", "disable_web_page_preview": True},
@@ -127,6 +142,8 @@ def envoyer_telegram(chat_id: int, texte: str) -> None:
     )
     if not r.ok:
         print(f"  ! Telegram a refusé l'envoi à {chat_id} : {r.text}")
+        return False
+    return True
 
 
 def ligne(nom: str, pct) -> str:
@@ -149,6 +166,7 @@ def rapports_telegram(sb, actions, jour):
         sem = sb.table("bilans_hebdo").select("ticker,variation_pct").eq("semaine_debut", lundi(jour).isoformat()).execute().data
         pct_semaine = {r["ticker"]: nombre(r["variation_pct"], 2) for r in sem}
 
+    envoyes = 0
     for p in profils:
         liste = [r["ticker"] for r in sb.table("watchlist").select("ticker").eq("user_id", p["id"]).execute().data]
         liste.sort(key=lambda t: actions[t]["nom"])
@@ -172,8 +190,9 @@ def rapports_telegram(sb, actions, jour):
             msg += ["", "📉 <b>Flop 3 du CAC 40</b>"]
             msg += [ligne(actions[t]["nom"], v) for t, v in classement[-3:][::-1]]
 
-        envoyer_telegram(p["telegram_chat_id"], "\n".join(msg))
-    print(f"Telegram : {len(profils)} rapport(s) envoyé(s)")
+        if envoyer_telegram(p["telegram_chat_id"], "\n".join(msg)):
+            envoyes += 1
+    print(f"Telegram : {envoyes} rapport(s) envoyé(s) sur {len(profils)}")
 
 
 # ---------------------------------------------------------------- main
