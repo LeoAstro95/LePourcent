@@ -146,11 +146,32 @@
 
   .toast { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); z-index: 50; background: var(--bulle); color: var(--bulle-texte); padding: 12px 18px; border-radius: 12px; box-shadow: var(--ombre); font-weight: 600; animation: monte .3s ease-out; max-width: 92vw; }
 
-  /* ---------- suppression / export du compte */
-  .zone-donnees { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 18px; margin-top: 6px; padding-top: 14px; border-top: 1px solid var(--bord); }
-  .zone-donnees .muted { width: 100%; text-align: center; }
-  .lien-discret { border: 0; background: none; padding: 8px 4px; min-height: 36px; color: var(--texte-2); text-decoration: underline; text-underline-offset: 3px; font-size: 14px; }
-  .lien-discret.danger { color: var(--perte); }
+  /* ---------- fenêtre Mon compte */
+  .fenetre-compte { width: min(460px, 94vw); padding: 24px; }
+  .fenetre-compte[open] { display: flex; flex-direction: column; gap: 14px; }
+  .compte-entete { display: flex; align-items: center; gap: 14px; padding-bottom: 4px; }
+  .compte-entete h2 { font-size: 22px; }
+  .grand-avatar { flex: 0 0 56px; height: 56px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, #1E6EEB, #10B981); color: #fff; font: 700 24px "Space Grotesk", sans-serif; }
+  .fermer-x { margin-left: auto; align-self: flex-start; width: 40px; height: 40px; flex: 0 0 40px; border: 0; border-radius: 10px; background: none; color: var(--texte-3); display: flex; align-items: center; justify-content: center; }
+  .fermer-x:hover { background: var(--bord-doux); color: var(--texte); }
+  .bloc-compte { display: flex; flex-direction: column; gap: 10px; border: 1px solid var(--bord); border-radius: 14px; padding: 14px; background: var(--fond); }
+  .bloc-titre { display: flex; align-items: center; gap: 12px; }
+  .bloc-titre > div { display: flex; flex-direction: column; min-width: 0; }
+  .pastille-icone { flex: 0 0 36px; height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: var(--bleu-fond); color: var(--lien); }
+  .pastille-icone.telegram { background: rgba(34,158,217,.15); color: #229ED9; }
+  .statut { margin-left: auto; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px; white-space: nowrap; }
+  .statut.relie { background: var(--gain-fond); color: var(--gain); }
+  .statut.non-relie { background: var(--bord); color: var(--texte-2); }
+  .ligne-champ { display: flex; gap: 8px; }
+  .ligne-champ input { flex: 1; min-width: 0; }
+  .ligne-champ .btn { flex: 0 0 auto; }
+  .ligne-action { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid var(--bord); border-radius: 10px; background: var(--carte); color: var(--texte); font-weight: 600; text-align: left; }
+  .ligne-action:hover { border-color: var(--lien); }
+  .ligne-action svg { color: var(--texte-3); }
+  .ligne-action.danger { color: var(--perte); }
+  .ligne-action.danger svg { color: var(--perte); }
+  .ligne-action.danger:hover { border-color: var(--perte); background: var(--perte-fond); }
+  .deconnexion { justify-content: center; }
   .btn-danger { background: #DC2626; color: #fff; } .btn-danger:hover { background: #B91C1C; } .btn-danger:disabled { opacity: .6; cursor: wait; }
   .alerte-danger { background: var(--perte-fond); border: 1px solid rgba(239,68,68,.35); border-radius: 12px; padding: 14px 16px; font-size: 14px; }
   .alerte-danger ul { margin: 8px 0 0; padding-left: 20px; }
@@ -352,25 +373,65 @@
   </form>
 </dialog>
 
-<dialog id="fenetre-compte">
-  <form id="form-compte">
-    <h2>Mon compte</h2>
-    <p class="muted small" id="compte-email" style="margin:0"></p>
-    <label>Mon chat_id Telegram
-      <input type="text" name="chat" inputmode="numeric" pattern="[0-9]*" placeholder="ex : 9183117975">
-    </label>
-    <p class="muted small" style="margin:0">Écris d'abord au bot LePourcent sur Telegram : le rapport du soir arrivera dans cette conversation.</p>
-    <p class="message" id="msg-compte"></p>
-    <button class="btn btn-bleu" type="submit">Enregistrer</button>
-    <button class="btn btn-ligne" type="button" id="changer-mdp">Changer mon mot de passe</button>
-    <button class="btn btn-ligne" type="button" id="deconnexion">Se déconnecter</button>
-    <button class="btn btn-ligne" type="button" id="fermer-compte">Fermer</button>
-    <div class="zone-donnees">
-      <span class="small muted">Mes données</span>
-      <button class="lien-discret" type="button" id="exporter">Télécharger mes données</button>
-      <button class="lien-discret danger" type="button" id="ouvrir-suppression">Supprimer mon compte</button>
+<dialog id="fenetre-compte" class="fenetre-compte" aria-labelledby="titre-compte">
+  <div class="compte-entete">
+    <span class="grand-avatar" id="compte-avatar" aria-hidden="true">M</span>
+    <div style="min-width:0">
+      <h2 id="titre-compte">Mon compte</h2>
+      <p class="small muted" id="compte-email" style="margin:2px 0 0;overflow-wrap:anywhere"></p>
+      <p class="small muted" id="compte-infos" style="margin:2px 0 0"></p>
     </div>
+    <button type="button" class="fermer-x" id="fermer-compte" aria-label="Fermer">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+
+  <form id="form-compte" class="bloc-compte">
+    <div class="bloc-titre">
+      <span class="pastille-icone telegram"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/></svg></span>
+      <div><b>Rapport Telegram</b><span class="small muted">Chaque soir de semaine vers 17h45</span></div>
+      <span class="statut" id="statut-telegram"></span>
+    </div>
+    <label class="small" style="font-weight:600">Mon chat_id
+      <span class="ligne-champ">
+        <input type="text" name="chat" inputmode="numeric" pattern="[0-9]*" placeholder="ex : 9183117975" aria-describedby="aide-chat">
+        <button class="btn btn-bleu" type="submit">Enregistrer</button>
+      </span>
+    </label>
+    <p class="small muted" id="aide-chat" style="margin:0">Envoie d'abord un message au bot LePourcent sur Telegram, puis colle ici ton identifiant.</p>
+    <p class="message small" id="msg-compte" role="status" style="margin:0;min-height:0"></p>
   </form>
+
+  <div class="bloc-compte">
+    <div class="bloc-titre">
+      <span class="pastille-icone"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span>
+      <div><b>Sécurité</b><span class="small muted">Mot de passe de connexion</span></div>
+    </div>
+    <button type="button" class="ligne-action" id="changer-mdp">
+      <span>Changer mon mot de passe</span>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+    </button>
+  </div>
+
+  <div class="bloc-compte">
+    <div class="bloc-titre">
+      <span class="pastille-icone"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg></span>
+      <div><b>Mes données</b><span class="small muted">Ce que LePourcent garde sur toi</span></div>
+    </div>
+    <button type="button" class="ligne-action" id="exporter">
+      <span>Télécharger mes données</span>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
+    </button>
+    <button type="button" class="ligne-action danger" id="ouvrir-suppression">
+      <span>Supprimer mon compte</span>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>
+    </button>
+  </div>
+
+  <button type="button" class="btn btn-ligne deconnexion" id="deconnexion">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h11"/></svg>
+    Se déconnecter
+  </button>
 </dialog>
 
 <dialog id="fenetre-suppression" aria-labelledby="titre-suppression">
@@ -1092,14 +1153,27 @@ function traduireErreur(m) {
   return m;
 }
 
+function majStatutTelegram(chat) {
+  const s = $("#statut-telegram");
+  s.className = "statut " + (chat ? "relie" : "non-relie");
+  s.textContent = chat ? "● Activé" : "Non activé";
+}
+
 async function ouvrirCompte() {
-  $("#compte-email").textContent = etat.user?.email || "";
+  const u = etat.user;
+  $("#compte-avatar").textContent = (u?.email || "?")[0].toUpperCase();
+  $("#compte-email").textContent = u?.email || "";
+  const depuis = u?.created_at ? new Date(u.created_at).toLocaleDateString("fr-FR", { month: "long", year: "numeric" }) : null;
+  const nb = etat.mine.size;
+  $("#compte-infos").textContent = [depuis && `Membre depuis ${depuis}`, `${nb} action${nb > 1 ? "s" : ""} suivie${nb > 1 ? "s" : ""}`].filter(Boolean).join(" · ");
   $("#msg-compte").textContent = "";
-  const profil = await requete(sb.from("profiles").select("telegram_chat_id").eq("id", etat.user.id).maybeSingle());
+  const profil = await requete(sb.from("profiles").select("telegram_chat_id").eq("id", u.id).maybeSingle());
   $("#form-compte").chat.value = profil?.telegram_chat_id ?? "";
+  majStatutTelegram(profil?.telegram_chat_id);
   $("#fenetre-compte").showModal();
 }
 $("#fermer-compte").addEventListener("click", () => $("#fenetre-compte").close());
+$("#fenetre-compte").addEventListener("click", (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
 $("#deconnexion").addEventListener("click", async () => { await sb.auth.signOut(); $("#fenetre-compte").close(); });
 $("#changer-mdp").addEventListener("click", () => { $("#fenetre-compte").close(); ouvrirConnexion("nouveau"); });
 
@@ -1164,7 +1238,8 @@ $("#form-compte").addEventListener("submit", async (e) => {
   const valeur = e.target.chat.value.trim(), msg = $("#msg-compte");
   try {
     await requete(sb.from("profiles").update({ telegram_chat_id: valeur ? Number(valeur) : null }).eq("id", etat.user.id));
-    msg.className = "message gain"; msg.textContent = "Enregistré : le rapport arrivera ce soir vers 17h45.";
+    majStatutTelegram(valeur);
+    msg.className = "message small gain"; msg.textContent = valeur ? "Enregistré : ton prochain rapport arrivera vers 17h45." : "Rapport Telegram désactivé.";
   } catch (err) { msg.className = "message perte"; msg.textContent = err.message; }
 });
 
