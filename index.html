@@ -146,6 +146,15 @@
 
   .toast { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); z-index: 50; background: var(--bulle); color: var(--bulle-texte); padding: 12px 18px; border-radius: 12px; box-shadow: var(--ombre); font-weight: 600; animation: monte .3s ease-out; max-width: 92vw; }
 
+  /* ---------- suppression / export du compte */
+  .zone-donnees { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 18px; margin-top: 6px; padding-top: 14px; border-top: 1px solid var(--bord); }
+  .zone-donnees .muted { width: 100%; text-align: center; }
+  .lien-discret { border: 0; background: none; padding: 8px 4px; min-height: 36px; color: var(--texte-2); text-decoration: underline; text-underline-offset: 3px; font-size: 14px; }
+  .lien-discret.danger { color: var(--perte); }
+  .btn-danger { background: #DC2626; color: #fff; } .btn-danger:hover { background: #B91C1C; } .btn-danger:disabled { opacity: .6; cursor: wait; }
+  .alerte-danger { background: var(--perte-fond); border: 1px solid rgba(239,68,68,.35); border-radius: 12px; padding: 14px 16px; font-size: 14px; }
+  .alerte-danger ul { margin: 8px 0 0; padding-left: 20px; }
+
   /* ---------- appli installable */
   header { padding-top: max(10px, env(safe-area-inset-top)); }
   #installer[hidden], #astuce-ios[hidden] { display: none; }
@@ -356,6 +365,31 @@
     <button class="btn btn-ligne" type="button" id="changer-mdp">Changer mon mot de passe</button>
     <button class="btn btn-ligne" type="button" id="deconnexion">Se déconnecter</button>
     <button class="btn btn-ligne" type="button" id="fermer-compte">Fermer</button>
+    <div class="zone-donnees">
+      <span class="small muted">Mes données</span>
+      <button class="lien-discret" type="button" id="exporter">Télécharger mes données</button>
+      <button class="lien-discret danger" type="button" id="ouvrir-suppression">Supprimer mon compte</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="fenetre-suppression" aria-labelledby="titre-suppression">
+  <form id="form-suppression">
+    <h2 id="titre-suppression">Supprimer mon compte</h2>
+    <div class="alerte-danger">
+      <b>C'est définitif.</b> Seront effacés immédiatement :
+      <ul>
+        <li>ton compte et ton adresse e-mail ;</li>
+        <li>ta liste de suivi ;</li>
+        <li>la liaison Telegram : tu ne recevras plus de rapport.</li>
+      </ul>
+    </div>
+    <label>Pour confirmer, entre ton mot de passe
+      <input type="password" name="mdp" required autocomplete="current-password">
+    </label>
+    <p class="message" id="msg-suppression" role="status"></p>
+    <button class="btn btn-danger" type="submit" id="valider-suppression">Supprimer définitivement mon compte</button>
+    <button class="btn btn-ligne" type="button" id="annuler-suppression">Annuler, je garde mon compte</button>
   </form>
 </dialog>
 
@@ -671,9 +705,9 @@ function vueConfidentialite() {
     <h2>Stockage dans ton navigateur</h2>
     <p>Le site enregistre dans ton navigateur ta session de connexion et ton choix de thème (jour ou nuit). C'est strictement nécessaire au fonctionnement du site : aucun consentement n'est donc requis, et rien n'est partagé avec des tiers.</p>
     <h2>Durée de conservation</h2>
-    <p>Tes données sont gardées tant que ton compte existe. Si tu le supprimes, elles sont effacées.</p>
+    <p>Tes données sont gardées tant que ton compte existe. Tu peux le supprimer toi-même à tout moment depuis <b>Mon compte → Supprimer mon compte</b> : ton e-mail, ta liste et ta liaison Telegram sont alors effacés immédiatement et définitivement.</p>
     <h2>Tes droits</h2>
-    <p>Tu peux à tout moment demander l'accès à tes données, leur correction ou leur suppression, ou t'opposer à leur utilisation, en écrivant à ${aRemplir(CONTACT)}. Si tu estimes que tes droits ne sont pas respectés, tu peux adresser une réclamation à la CNIL (cnil.fr).</p>
+    <p>Depuis <b>Mon compte</b>, tu peux télécharger toutes tes données (bouton « Télécharger mes données ») ou supprimer ton compte. Tu peux aussi à tout moment demander l'accès à tes données, leur correction ou leur suppression, ou t'opposer à leur utilisation, en écrivant à ${aRemplir(CONTACT)}. Si tu estimes que tes droits ne sont pas respectés, tu peux adresser une réclamation à la CNIL (cnil.fr).</p>
   </article>`;
 }
 
@@ -1068,6 +1102,63 @@ async function ouvrirCompte() {
 $("#fermer-compte").addEventListener("click", () => $("#fenetre-compte").close());
 $("#deconnexion").addEventListener("click", async () => { await sb.auth.signOut(); $("#fenetre-compte").close(); });
 $("#changer-mdp").addEventListener("click", () => { $("#fenetre-compte").close(); ouvrirConnexion("nouveau"); });
+
+// ----- télécharger mes données (droit d'accès / portabilité RGPD)
+$("#exporter").addEventListener("click", async () => {
+  try {
+    const [profil, liste] = await Promise.all([
+      requete(sb.from("profiles").select("pseudo,telegram_chat_id,cree_le").eq("id", etat.user.id).maybeSingle()),
+      requete(sb.from("watchlist").select("ticker,ajoute_le").eq("user_id", etat.user.id)),
+    ]);
+    const donnees = {
+      exporte_le: new Date().toISOString(),
+      compte: { email: etat.user.email, cree_le: etat.user.created_at, derniere_connexion: etat.user.last_sign_in_at },
+      profil,
+      liste_de_suivi: liste.map((l) => ({ action: nomDe(l.ticker), symbole: l.ticker, ajoutee_le: l.ajoute_le })),
+    };
+    const lien = document.createElement("a");
+    lien.href = URL.createObjectURL(new Blob([JSON.stringify(donnees, null, 2)], { type: "application/json" }));
+    lien.download = "mes-donnees-lepourcent.json";
+    lien.click();
+    URL.revokeObjectURL(lien.href);
+  } catch (err) { $("#msg-compte").className = "message perte"; $("#msg-compte").textContent = err.message; }
+});
+
+// ----- supprimer mon compte
+const fenSuppr = $("#fenetre-suppression"), formSuppr = $("#form-suppression"), msgSuppr = $("#msg-suppression");
+$("#ouvrir-suppression").addEventListener("click", () => {
+  $("#fenetre-compte").close();
+  formSuppr.reset(); msgSuppr.textContent = "";
+  fenSuppr.showModal();
+  setTimeout(() => formSuppr.mdp.focus(), 50);
+});
+$("#annuler-suppression").addEventListener("click", () => fenSuppr.close());
+formSuppr.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const bouton = $("#valider-suppression");
+  bouton.disabled = true; msgSuppr.className = "message"; msgSuppr.textContent = "Vérification…";
+  // 1. on revérifie le mot de passe : protège d'une suppression depuis un appareil resté connecté
+  const verif = await sb.auth.signInWithPassword({ email: etat.user.email, password: formSuppr.mdp.value });
+  if (verif.error) {
+    bouton.disabled = false; msgSuppr.className = "message perte";
+    msgSuppr.textContent = /Invalid login/i.test(verif.error.message) ? "Mot de passe incorrect : ton compte n'a pas été supprimé." : traduireErreur(verif.error.message);
+    return;
+  }
+  // 2. suppression côté serveur (fonction qui n'efface que le compte connecté)
+  msgSuppr.textContent = "Suppression…";
+  const { error } = await sb.rpc("supprimer_mon_compte");
+  if (error) {
+    bouton.disabled = false; msgSuppr.className = "message perte";
+    msgSuppr.textContent = "La suppression a échoué : " + error.message;
+    return;
+  }
+  await sb.auth.signOut({ scope: "local" });
+  fenSuppr.close();
+  etat.user = null; etat.mine = new Set();
+  location.hash = "#accueil";
+  dessinerEntete(); dessinerBandeau(); await afficher();
+  toast("Ton compte et toutes tes données ont été supprimés. À bientôt peut-être 👋");
+});
 $("#form-compte").addEventListener("submit", async (e) => {
   e.preventDefault();
   const valeur = e.target.chat.value.trim(), msg = $("#msg-compte");
