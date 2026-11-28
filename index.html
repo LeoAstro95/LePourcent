@@ -102,6 +102,35 @@
   .carte, .actu, nav a, .pilules a, .periodes a, .btn { transition: background-color .15s, border-color .15s, color .15s, box-shadow .15s; }
   .grille > .carte:hover { box-shadow: var(--ombre); }
 
+  /* ---------- accueil */
+  .hero { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 32px; align-items: center; padding: 36px; border-radius: 20px; background: linear-gradient(135deg, #0B1528 0%, #13264A 100%); color: #F8FAFC; }
+  .hero h1 { font-size: 44px; line-height: 1.1; }
+  .hero h1 span { color: var(--emeraude); }
+  .hero p { color: #CBD5E1; font-size: 17px; margin: 14px 0 24px; }
+  .hero .boutons { display: flex; flex-wrap: wrap; gap: 12px; }
+  .hero .btn-ligne { background: transparent; color: #F8FAFC; border-color: rgba(255,255,255,.35); }
+  .apercu { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12); border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 10px; }
+  .apercu div { display: flex; justify-content: space-between; font-weight: 600; }
+  @media (max-width: 860px) { .hero { grid-template-columns: 1fr; padding: 24px; } .hero h1 { font-size: 32px; } }
+  .atouts { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+  .atouts .carte { display: flex; flex-direction: column; gap: 8px; }
+  .atouts .icone { width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; background: var(--bleu-fond); color: var(--lien); }
+  .heatmap { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; }
+  .tuile { border-radius: 10px; padding: 12px 10px; min-height: 76px; display: flex; flex-direction: column; justify-content: space-between; text-decoration: none; transition: transform .12s, box-shadow .12s; }
+  .tuile:hover { transform: scale(1.04); box-shadow: var(--ombre); position: relative; z-index: 1; }
+  .tuile b { font-size: 13px; line-height: 1.2; } .tuile span { font: 700 17px "Space Grotesk", sans-serif; }
+  .legende { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--texte-3); }
+  .legende i { width: 120px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, hsl(0 72% 42%), hsl(0 60% 80%), var(--bord), hsl(158 60% 78%), hsl(158 80% 30%)); }
+
+  /* ---------- pages légales + pied de page */
+  .texte-legal { max-width: 780px; }
+  .texte-legal h2 { margin: 28px 0 8px; font-size: 19px; }
+  .texte-legal p, .texte-legal li { color: var(--texte-2); }
+  .texte-legal .a-remplir { background: #FEF3C7; color: #92400E; padding: 0 4px; border-radius: 4px; }
+  footer.pied { max-width: 1080px; margin-top: 48px; padding-top: 20px; border-top: 1px solid var(--bord); font-size: 13px; color: var(--texte-3); display: flex; flex-direction: column; gap: 8px; }
+  footer.pied nav.liens { all: unset; display: flex; flex-wrap: wrap; gap: 6px 18px; }
+  footer.pied a { color: var(--texte-2); }
+
   /* ---------- appli installable */
   header { padding-top: max(10px, env(safe-area-inset-top)); }
   #installer[hidden], #astuce-ios[hidden] { display: none; }
@@ -244,7 +273,17 @@
 
 <div class="page">
   <nav id="menu" aria-label="Menu principal"></nav>
-  <main><div class="contenu" id="vue" aria-busy="true"></div></main>
+  <main>
+    <div class="contenu" id="vue" aria-busy="true"></div>
+    <footer class="pied">
+      <p style="margin:0"><b>LePourcent ne donne pas de conseil en investissement.</b> Les cours et variations sont fournis à titre indicatif, après la clôture, et peuvent comporter des erreurs ou des retards. Investir en bourse comporte un risque de perte en capital.</p>
+      <nav class="liens" aria-label="Informations légales">
+        <a href="#mentions-legales">Mentions légales</a>
+        <a href="#confidentialite">Confidentialité</a>
+        <span>© <span id="annee"></span> LePourcent</span>
+      </nav>
+    </footer>
+  </main>
 </div>
 
 <button id="bouton-theme" type="button" aria-label="Passer en mode nuit" title="Mode nuit / mode jour">
@@ -298,6 +337,10 @@ import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 // =====================================================================
 const SUPABASE_URL = "https://ocshbcxjaqiveapmrhua.supabase.co";
 const SUPABASE_CLE_PUBLIQUE = "sb_publishable_VlcCtNs45rmdJia2ffr9mQ_gGRbuLrD";
+
+// Pour les mentions légales et la page confidentialité (obligatoire avant d'ouvrir au public)
+const EDITEUR = "Maxime STEPHAN";
+const CONTACT = "contact.lepourcent@gmail.com";
 
 const sb = createClient(SUPABASE_URL, SUPABASE_CLE_PUBLIQUE);
 
@@ -378,6 +421,7 @@ function dessinerBandeau() {
 
 function dessinerMenu(route) {
   const onglets = [
+    ["accueil", "Accueil", '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>'],
     ["liste", "Ma liste", '<path d="M12 2l3 7 7 .6-5.3 4.7 1.6 7.2L12 17.8 5.7 21.5l1.6-7.2L2 9.6 9 9z"/>'],
     ["classement", "Classement du jour", '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>'],
     ["hebdo", "Top & Flop hebdo", '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'],
@@ -483,6 +527,119 @@ async function vueListe() {
       <div class="entete" style="align-items:baseline"><h2>Actualités de ma liste</h2><span class="small muted">Le lien ouvre l'article sur le site d'origine</span></div>
       ${blocActus(actus, true)}
     </section>`;
+}
+
+// ---------------------------------------------------------------- vue : Accueil
+function couleurTuile(p) {
+  const v = Math.max(-3, Math.min(3, p ?? 0)), f = Math.abs(v) / 3;   // intensité de 0 à 1 (plafond ±3 %)
+  if (Math.abs(v) < 0.05) return { fond: "var(--bord)", texte: "var(--texte)" };
+  const teinte = v >= 0 ? 158 : 0, lum = 82 - f * 50;
+  return { fond: `hsl(${teinte} ${v >= 0 ? 60 + f * 20 : 60 + f * 12}% ${lum}%)`, texte: lum < 58 ? "#FFFFFF" : "#0B1528" };
+}
+
+async function vueAccueil() {
+  const tous = Object.keys(etat.actions).filter((t) => etat.jour[t]).sort(parNom);
+  const tri = [...tous].sort((a, b) => (etat.jour[b].pct ?? 0) - (etat.jour[a].pct ?? 0));
+  const hausses = tous.filter((t) => (etat.jour[t].pct ?? 0) > 0).length;
+  const moyenne = tous.length ? tous.reduce((s, t) => s + (etat.jour[t].pct ?? 0), 0) / tous.length : null;
+  const ligne = (t) => `<div><span>${esc(nomDe(t))}</span><span class="num" style="color:${(etat.jour[t].pct ?? 0) >= 0 ? "var(--emeraude)" : "#F87171"}">${fmtPct(etat.jour[t].pct)}</span></div>`;
+
+  const hero = etat.user ? "" : `<section class="hero">
+      <div>
+        <h1>Le <span>%</span> de tes actions,<br>chaque soir à 17h45.</h1>
+        <p>Suis les actions du CAC 40 qui t'intéressent, reçois ton résumé sur Telegram après la clôture, et découvre chaque vendredi les plus fortes hausses et baisses de la semaine.</p>
+        <div class="boutons">
+          <button class="btn btn-bleu" data-action="inscription">Créer mon compte gratuit</button>
+          <a class="btn btn-ligne" href="#classement" style="text-decoration:none">Voir le classement du jour</a>
+        </div>
+      </div>
+      <div class="apercu" aria-label="Aperçu de la séance">
+        <span class="small" style="color:#94A3B8">Plus fortes hausses · ${esc(jourLong(etat.dernierJour))}</span>
+        ${tri.filter((t) => etat.jour[t].pct > 0).slice(0, 3).map(ligne).join("") || '<div><span style="color:#94A3B8">Aucune hausse ce jour-là</span></div>'}
+        <span class="small" style="color:#94A3B8;margin-top:6px">Plus fortes baisses</span>
+        ${tri.filter((t) => etat.jour[t].pct < 0).reverse().slice(0, 3).map(ligne).join("") || '<div><span style="color:#94A3B8">Aucune baisse ce jour-là</span></div>'}
+      </div>
+    </section>`;
+
+  const atouts = etat.user ? "" : `<div class="atouts">
+      ${[
+        ['<path d="M12 2l3 7 7 .6-5.3 4.7 1.6 7.2L12 17.8 5.7 21.5l1.6-7.2L2 9.6 9 9z"/>', "Ta liste de suivi", "Choisis tes actions et vois d'un coup d'œil leur % du jour et de la semaine."],
+        ['<path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/>', "Ton rapport Telegram", "Chaque soir de semaine vers 17h45, le résumé de ta liste arrive sur ton téléphone."],
+        ['<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', "Top & Flop hebdo", "Le vendredi, les 3 plus fortes hausses et baisses du CAC 40, avec l'historique des semaines."],
+        ['<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>', "Courbes jusqu'à 1 an", "Pour chaque action : courbe sur 24 h, 1 mois, 6 mois ou 1 an, et les dernières actualités."],
+      ].map(([icone, titre, texte]) => `<div class="carte"><span class="icone"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icone}</svg></span><h2 style="font-size:17px">${titre}</h2><p class="muted small" style="margin:0">${texte}</p></div>`).join("")}
+    </div>`;
+
+  const tuiles = tous.map((t) => {
+    const p = etat.jour[t].pct, c = couleurTuile(p);
+    return `<a class="tuile" href="#action/${encodeURIComponent(t)}" style="background:${c.fond};color:${c.texte}" title="${esc(nomDe(t))} : ${fmtPct(p)}">
+      <b>${esc(nomDe(t))}</b><span class="num">${fmtPct(p)}</span></a>`;
+  }).join("");
+
+  return `${hero}
+    <section style="display:flex;flex-direction:column;gap:14px">
+      <div class="entete" style="align-items:flex-end">
+        <div><h2>Le CAC 40 aujourd'hui</h2>
+        <p class="muted small" style="margin:4px 0 0">Clôture du ${esc(jourLong(etat.dernierJour))} · ${hausses} hausse${hausses > 1 ? "s" : ""} sur ${tous.length} · moyenne <b class="${classe(moyenne)}">${fmtPct(moyenne)}</b></p></div>
+        <span class="legende" aria-hidden="true">−3 % <i></i> +3 %</span>
+      </div>
+      <div class="heatmap">${tuiles}</div>
+    </section>
+    ${atouts}`;
+}
+
+// ---------------------------------------------------------------- pages légales
+const aRemplir = (v) => (/^\[.*\]$/.test(v) ? `<span class="a-remplir">${esc(v)}</span>` : esc(v));
+
+function vueMentions() {
+  return `<article class="texte-legal">
+    <h1>Mentions légales</h1>
+    <p class="small">Dernière mise à jour : ${new Date().toLocaleDateString("fr-FR", { month: "long", year: "numeric" })}</p>
+    <h2>Éditeur du site</h2>
+    <p>LePourcent est un site personnel et non commercial édité par ${aRemplir(EDITEUR)}.<br>Contact : ${aRemplir(CONTACT)}</p>
+    <h2>Hébergement</h2>
+    <p>Le site est hébergé par <b>GitHub, Inc.</b> (service GitHub Pages), 88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, États-Unis — github.com.<br>
+    Les comptes et les données sont stockés par <b>Supabase, Inc.</b> (supabase.com), sur des serveurs situés dans l'Union européenne (Irlande).</p>
+    <h2>Pas de conseil en investissement</h2>
+    <p>Les informations publiées sur LePourcent (cours, variations, classements, courbes, actualités) sont fournies <b>à titre purement informatif</b>. Elles ne constituent ni un conseil en investissement, ni une recommandation d'achat ou de vente, ni une incitation à investir. Elles sont mises à jour une fois par jour après la clôture, peuvent comporter des erreurs ou des retards, et ne doivent pas servir de base unique à une décision financière. Investir en bourse comporte un risque de perte en capital.</p>
+    <h2>Sources des données</h2>
+    <p>Les cours sont récupérés automatiquement auprès de fournisseurs de données de marché tiers. Les actualités affichées se limitent au titre, à la source et à un lien vers l'article : les articles appartiennent à leurs éditeurs respectifs.</p>
+    <h2>Propriété intellectuelle</h2>
+    <p>Le nom LePourcent, le logo et la présentation du site appartiennent à son éditeur. Les noms et marques des sociétés cotées citées appartiennent à leurs propriétaires.</p>
+    <h2>Données personnelles</h2>
+    <p>Voir la page <a href="#confidentialite">Confidentialité</a>.</p>
+  </article>`;
+}
+
+function vueConfidentialite() {
+  return `<article class="texte-legal">
+    <h1>Confidentialité</h1>
+    <p class="small">Dernière mise à jour : ${new Date().toLocaleDateString("fr-FR", { month: "long", year: "numeric" })}</p>
+    <p>Cette page explique quelles données LePourcent conserve et pourquoi, conformément au Règlement général sur la protection des données (RGPD).</p>
+    <h2>Responsable du traitement</h2>
+    <p>${aRemplir(EDITEUR)} — ${aRemplir(CONTACT)}</p>
+    <h2>Données conservées</h2>
+    <ul>
+      <li><b>Ton adresse e-mail et ton mot de passe</b>, pour te connecter. Le mot de passe est chiffré : personne, pas même l'éditeur, ne peut le lire.</li>
+      <li><b>Ta liste de suivi</b> : les actions que tu as choisies.</li>
+      <li><b>Ton identifiant Telegram</b> (chat_id), seulement si tu l'ajoutes, pour t'envoyer le rapport du soir.</li>
+    </ul>
+    <p>Aucune donnée bancaire, aucune publicité, aucun outil de pistage ni cookie publicitaire.</p>
+    <h2>Pourquoi</h2>
+    <p>Ces données servent uniquement à faire fonctionner le service que tu as demandé (ton compte, ta liste et tes rapports). Elles ne sont ni vendues, ni louées, ni utilisées à des fins commerciales.</p>
+    <h2>Qui y a accès</h2>
+    <ul>
+      <li><b>Supabase</b> : stockage des comptes et de la base de données (serveurs dans l'Union européenne).</li>
+      <li><b>Telegram</b> : acheminement des rapports, si tu as relié ton compte.</li>
+      <li><b>GitHub</b> : hébergement des pages du site. Comme tout hébergeur, GitHub peut enregistrer des données techniques de connexion (adresse IP) dans ses journaux, aux États-Unis.</li>
+    </ul>
+    <h2>Stockage dans ton navigateur</h2>
+    <p>Le site enregistre dans ton navigateur ta session de connexion et ton choix de thème (jour ou nuit). C'est strictement nécessaire au fonctionnement du site : aucun consentement n'est donc requis, et rien n'est partagé avec des tiers.</p>
+    <h2>Durée de conservation</h2>
+    <p>Tes données sont gardées tant que ton compte existe. Si tu le supprimes, elles sont effacées.</p>
+    <h2>Tes droits</h2>
+    <p>Tu peux à tout moment demander l'accès à tes données, leur correction ou leur suppression, ou t'opposer à leur utilisation, en écrivant à ${aRemplir(CONTACT)}. Si tu estimes que tes droits ne sont pas respectés, tu peux adresser une réclamation à la CNIL (cnil.fr).</p>
+  </article>`;
 }
 
 // ---------------------------------------------------------------- vue : Classement
@@ -652,6 +809,7 @@ function squelette(vue) {
   const titre = `<div style="display:flex;flex-direction:column;gap:10px">${sq("220px", 36)}${sq("min(420px,80%)", 16)}</div>`;
   const carte = (contenu, style = "") => `<div class="carte" style="display:flex;flex-direction:column;gap:14px;${style}">${contenu}</div>`;
   const lignes = (n) => Array.from({ length: n }, () => sq("100%", 18)).join("");
+  if (vue === "mentions-legales" || vue === "confidentialite") return "";
   if (vue === "action") return carte(`${sq("140px", 14)}${sq("260px", 34)}<div style="display:flex;gap:32px">${sq("180px", 44)}${sq("160px", 44)}</div>`)
     + carte(`<div style="display:flex;justify-content:space-between">${sq("190px", 22)}${sq("260px", 40)}</div>${sq("100%", 280)}`);
   if (vue === "classement") return titre + carte(lignes(12), "gap:16px");
@@ -661,22 +819,23 @@ function squelette(vue) {
     + carte(sq("200px", 22) + lignes(4));
 }
 
-const TITRES = { liste: "Ma liste", classement: "Classement du jour", hebdo: "Top & Flop hebdo" };
+const TITRES = { accueil: "Le % de tes actions du CAC 40", liste: "Ma liste", classement: "Classement du jour", hebdo: "Top & Flop hebdo", "mentions-legales": "Mentions légales", confidentialite: "Confidentialité" };
 
 // ---------------------------------------------------------------- navigation
 function lireRoute() {
   const [vue, a, b] = decodeURIComponent(location.hash.slice(1)).split("/");
   if (vue === "action") return { vue, ticker: a, periode: b || "1m" };
   if (vue === "hebdo") return { vue, semaine: a };
-  if (vue === "classement") return { vue };
-  return { vue: "liste" };
+  if (["classement", "accueil", "mentions-legales", "confidentialite"].includes(vue)) return { vue };
+  if (vue === "liste") return { vue };
+  return { vue: etat.user ? "liste" : "accueil" }; // sans adresse précise : accueil pour les visiteurs, ma liste pour les membres
 }
 
 async function afficher() {
   const route = lireRoute();
   dessinerMenu(route);
   const vue = $("#vue");
-  if (!etat.dernierJour) { vue.innerHTML = `<div class="carte vide">Aucune donnée pour l'instant : lance l'import de l'historique.</div>`; return; }
+  if (!etat.dernierJour && !["mentions-legales", "confidentialite"].includes(route.vue)) { vue.innerHTML = `<div class="carte vide">Aucune donnée pour l'instant : lance l'import de l'historique.</div>`; return; }
   vue.classList.remove("apparition");
   vue.innerHTML = squelette(route.vue);
   vue.setAttribute("aria-busy", "true");
@@ -685,6 +844,9 @@ async function afficher() {
     if (route.vue === "action") vue.innerHTML = await vueAction(route.ticker, route.periode);
     else if (route.vue === "classement") vue.innerHTML = await vueClassement();
     else if (route.vue === "hebdo") vue.innerHTML = await vueHebdo(route.semaine);
+    else if (route.vue === "accueil") vue.innerHTML = await vueAccueil();
+    else if (route.vue === "mentions-legales") vue.innerHTML = vueMentions();
+    else if (route.vue === "confidentialite") vue.innerHTML = vueConfidentialite();
     else vue.innerHTML = await vueListe();
   } catch (e) {
     vue.innerHTML = navigator.onLine === false
@@ -702,6 +864,7 @@ document.addEventListener("click", async (e) => {
   const bouton = e.target.closest("[data-action]");
   if (!bouton) return;
   if (bouton.dataset.action === "connexion") ouvrirConnexion();
+  if (bouton.dataset.action === "inscription") ouvrirConnexion(true);
   if (bouton.dataset.action === "suivre") {
     if (!etat.user) return ouvrirConnexion();
     const t = bouton.dataset.ticker;
@@ -723,7 +886,11 @@ document.addEventListener("click", async (e) => {
   }
 });
 
-function ouvrirConnexion() { $("#msg-connexion").textContent = ""; $("#fenetre-connexion").showModal(); }
+function ouvrirConnexion(inscription = false) {
+  $("#msg-connexion").textContent = "";
+  $("#form-connexion h2").textContent = inscription === true ? "Créer mon compte" : "Connexion";
+  $("#fenetre-connexion").showModal();
+}
 $("#fermer-connexion").addEventListener("click", () => $("#fenetre-connexion").close());
 
 $("#form-connexion").addEventListener("submit", async (e) => {
@@ -901,6 +1068,8 @@ sb.auth.onAuthStateChange(async (_evt, session) => {
   // l'appel à Supabase est décalé pour ne pas bloquer le client d'authentification
   setTimeout(async () => { await chargerMaListe(); dessinerEntete(); dessinerBandeau(); await afficher(); }, 0);
 });
+
+$("#annee").textContent = new Date().getFullYear();
 
 (async function demarrer() {
   $("#vue").innerHTML = squelette(lireRoute().vue);
