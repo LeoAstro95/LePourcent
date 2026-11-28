@@ -131,6 +131,21 @@
   footer.pied nav.liens { all: unset; display: flex; flex-wrap: wrap; gap: 6px 18px; }
   footer.pied a { color: var(--texte-2); }
 
+  /* ---------- mots de passe */
+  .champ-mdp { position: relative; display: block; }
+  .champ-mdp input { width: 100%; padding-right: 48px; }
+  .oeil { position: absolute; right: 2px; top: 2px; width: 40px; height: 40px; border: 0; background: none; color: var(--texte-3); border-radius: 8px; display: flex; align-items: center; justify-content: center; }
+  .oeil[aria-pressed="true"] { color: var(--lien); }
+  .force { display: flex; flex-direction: column; gap: 6px; margin-top: -6px; }
+  .barre-force { height: 6px; border-radius: 3px; background: var(--bord); overflow: hidden; }
+  .barre-force i { display: block; height: 100%; width: 0; border-radius: 3px; transition: width .2s, background-color .2s; }
+  label.case { flex-direction: row; align-items: flex-start; gap: 10px; font-weight: 400; color: var(--texte-2); }
+  label.case input { width: 20px; height: 20px; margin-top: 2px; flex: 0 0 20px; }
+  .liens-connexion { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  [data-champ][hidden], .liens-connexion a[hidden] { display: none !important; }
+
+  .toast { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); z-index: 50; background: var(--bulle); color: var(--bulle-texte); padding: 12px 18px; border-radius: 12px; box-shadow: var(--ombre); font-weight: 600; animation: monte .3s ease-out; max-width: 92vw; }
+
   /* ---------- appli installable */
   header { padding-top: max(10px, env(safe-area-inset-top)); }
   #installer[hidden], #astuce-ios[hidden] { display: none; }
@@ -298,15 +313,32 @@
   <button type="button" id="fermer-astuce" aria-label="Fermer">×</button>
 </div>
 
-<dialog id="fenetre-connexion">
+<dialog id="fenetre-connexion" aria-labelledby="titre-connexion">
   <form id="form-connexion">
-    <h2>Connexion</h2>
-    <p class="muted small" style="margin:0">Connecte-toi pour retrouver ta liste de suivi.</p>
-    <label>E-mail <input type="email" name="email" required autocomplete="email"></label>
-    <label>Mot de passe <input type="password" name="mdp" required minlength="6" autocomplete="current-password"></label>
-    <p class="message" id="msg-connexion"></p>
-    <button class="btn btn-bleu" type="submit" value="connexion">Se connecter</button>
-    <button class="btn btn-ligne" type="submit" value="inscription">Créer un compte</button>
+    <h2 id="titre-connexion">Connexion</h2>
+    <p class="muted small" id="sous-titre-connexion" style="margin:0"></p>
+    <label data-champ="email">E-mail <input type="email" name="email" autocomplete="email"></label>
+    <label data-champ="mdp">Mot de passe
+      <span class="champ-mdp">
+        <input type="password" name="mdp" autocomplete="current-password">
+        <button type="button" class="oeil" aria-label="Afficher le mot de passe" aria-pressed="false">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+        </button>
+      </span>
+    </label>
+    <div data-champ="force" class="force" aria-live="polite">
+      <span class="barre-force"><i id="niveau-force"></i></span>
+      <span class="small" id="texte-force">8 caractères minimum, avec au moins une lettre et un chiffre.</span>
+    </div>
+    <label data-champ="confirmation">Confirme le mot de passe <input type="password" name="confirmation" autocomplete="new-password"></label>
+    <label data-champ="accord" class="case"><input type="checkbox" name="accord"> <span>J'ai lu la <a href="#confidentialite" id="lien-confidentialite">politique de confidentialité</a> et j'accepte que mes données soient utilisées pour faire fonctionner mon compte.</span></label>
+    <p class="message" id="msg-connexion" role="status"></p>
+    <button class="btn btn-bleu" type="submit" id="valider-connexion">Se connecter</button>
+    <div class="liens-connexion small">
+      <a href="#" data-mode="oubli">Mot de passe oublié ?</a>
+      <a href="#" data-mode="inscription">Pas encore de compte ? <b>Créer un compte</b></a>
+      <a href="#" data-mode="connexion">Déjà un compte ? <b>Se connecter</b></a>
+    </div>
     <button class="btn btn-ligne" type="button" id="fermer-connexion">Annuler</button>
   </form>
 </dialog>
@@ -321,6 +353,7 @@
     <p class="muted small" style="margin:0">Écris d'abord au bot LePourcent sur Telegram : le rapport du soir arrivera dans cette conversation.</p>
     <p class="message" id="msg-compte"></p>
     <button class="btn btn-bleu" type="submit">Enregistrer</button>
+    <button class="btn btn-ligne" type="button" id="changer-mdp">Changer mon mot de passe</button>
     <button class="btn btn-ligne" type="button" id="deconnexion">Se déconnecter</button>
     <button class="btn btn-ligne" type="button" id="fermer-compte">Fermer</button>
   </form>
@@ -342,6 +375,8 @@ const SUPABASE_CLE_PUBLIQUE = "sb_publishable_VlcCtNs45rmdJia2ffr9mQ_gGRbuLrD";
 const EDITEUR = "Maxime STEPHAN";
 const CONTACT = "contact.lepourcent@gmail.com";
 
+// On lit l'adresse AVANT que Supabase ne la nettoie : elle dit si on arrive d'un lien e-mail
+const RETOUR_EMAIL = new URLSearchParams(location.hash.slice(1));
 const sb = createClient(SUPABASE_URL, SUPABASE_CLE_PUBLIQUE);
 
 // ---------------------------------------------------------------- état
@@ -406,7 +441,7 @@ function dessinerEntete() {
     ? `<button class="avatar" id="btn-compte" aria-label="Mon compte">${esc((etat.user.email || "?")[0].toUpperCase())}</button>`
     : `<button class="btn btn-bleu" id="btn-connexion">Se connecter</button>`;
   $("#btn-compte")?.addEventListener("click", ouvrirCompte);
-  $("#btn-connexion")?.addEventListener("click", ouvrirConnexion);
+  $("#btn-connexion")?.addEventListener("click", () => ouvrirConnexion("connexion"));
 }
 
 function dessinerBandeau() {
@@ -864,7 +899,7 @@ document.addEventListener("click", async (e) => {
   const bouton = e.target.closest("[data-action]");
   if (!bouton) return;
   if (bouton.dataset.action === "connexion") ouvrirConnexion();
-  if (bouton.dataset.action === "inscription") ouvrirConnexion(true);
+  if (bouton.dataset.action === "inscription") ouvrirConnexion("inscription");
   if (bouton.dataset.action === "suivre") {
     if (!etat.user) return ouvrirConnexion();
     const t = bouton.dataset.ticker;
@@ -886,24 +921,124 @@ document.addEventListener("click", async (e) => {
   }
 });
 
-function ouvrirConnexion(inscription = false) {
-  $("#msg-connexion").textContent = "";
-  $("#form-connexion h2").textContent = inscription === true ? "Créer mon compte" : "Connexion";
-  $("#fenetre-connexion").showModal();
+// ---------------------------------------------------------------- connexion, inscription, mots de passe
+const URL_SITE = location.origin + location.pathname;
+const MODES = {
+  connexion:   { titre: "Connexion", sous: "Connecte-toi pour retrouver ta liste de suivi.", bouton: "Se connecter",
+                 champs: ["email", "mdp"], liens: ["oubli", "inscription"], auto: "current-password" },
+  inscription: { titre: "Créer mon compte", sous: "Gratuit, sans publicité. Il te faut juste une adresse e-mail.", bouton: "Créer mon compte",
+                 champs: ["email", "mdp", "force", "confirmation", "accord"], liens: ["connexion"], auto: "new-password" },
+  oubli:       { titre: "Mot de passe oublié", sous: "Entre ton adresse e-mail : tu recevras un lien pour choisir un nouveau mot de passe.", bouton: "Envoyer le lien",
+                 champs: ["email"], liens: ["connexion"] },
+  nouveau:     { titre: "Nouveau mot de passe", sous: "Choisis ton nouveau mot de passe.", bouton: "Enregistrer le mot de passe",
+                 champs: ["mdp", "force", "confirmation"], liens: [], auto: "new-password" },
+};
+let modeConnexion = "connexion";
+const formC = $("#form-connexion"), msgC = $("#msg-connexion");
+
+function toast(texte) {
+  const t = document.createElement("div");
+  t.className = "toast"; t.setAttribute("role", "status"); t.textContent = texte;
+  document.body.append(t);
+  setTimeout(() => t.remove(), 5000);
+}
+function afficherMessage(texte, type = "") { msgC.className = "message " + type; msgC.textContent = texte; }
+
+function changerMode(mode) {
+  modeConnexion = mode;
+  const m = MODES[mode];
+  $("#titre-connexion").textContent = m.titre;
+  $("#sous-titre-connexion").textContent = m.sous;
+  $("#valider-connexion").textContent = m.bouton;
+  $("#valider-connexion").disabled = false;
+  formC.querySelectorAll("[data-champ]").forEach((el) => {
+    const visible = m.champs.includes(el.dataset.champ);
+    el.hidden = !visible;
+    // les champs cachés sont désactivés : le navigateur ne les vérifie pas
+    el.querySelectorAll("input").forEach((i) => { i.disabled = !visible; i.required = visible && i.type !== "checkbox"; });
+  });
+  if (m.auto) formC.mdp.autocomplete = m.auto;
+  formC.querySelectorAll(".liens-connexion a").forEach((a) => (a.hidden = !m.liens.includes(a.dataset.mode)));
+  formC.mdp.value = ""; formC.confirmation.value = "";
+  majForce();
+  afficherMessage("");
+}
+
+function ouvrirConnexion(mode = "connexion") {
+  changerMode(MODES[mode] ? mode : mode === true ? "inscription" : "connexion");
+  const d = $("#fenetre-connexion");
+  if (!d.open) d.showModal();
+  setTimeout(() => formC.querySelector("[data-champ]:not([hidden]) input")?.focus(), 50);
 }
 $("#fermer-connexion").addEventListener("click", () => $("#fenetre-connexion").close());
+formC.querySelectorAll(".liens-connexion a").forEach((a) =>
+  a.addEventListener("click", (e) => { e.preventDefault(); changerMode(a.dataset.mode); }));
+$("#lien-confidentialite").addEventListener("click", () => $("#fenetre-connexion").close());
 
-$("#form-connexion").addEventListener("submit", async (e) => {
+// afficher / masquer le mot de passe
+formC.querySelector(".oeil").addEventListener("click", (e) => {
+  const b = e.currentTarget, montrer = formC.mdp.type === "password";
+  formC.mdp.type = formC.confirmation.type = montrer ? "text" : "password";
+  b.setAttribute("aria-pressed", String(montrer));
+  b.setAttribute("aria-label", montrer ? "Masquer le mot de passe" : "Afficher le mot de passe");
+});
+
+// règles : 8 caractères minimum, au moins une lettre et un chiffre
+function erreurMdp(m) {
+  if (m.length < 8) return "Le mot de passe doit faire au moins 8 caractères.";
+  if (!/[a-zA-ZÀ-ÿ]/.test(m) || !/\d/.test(m)) return "Le mot de passe doit contenir au moins une lettre et un chiffre.";
+  if (/^(.)\1+$/.test(m) || /(password|motdepasse|azerty|qwerty|12345678|lepourcent)/i.test(m)) return "Ce mot de passe est trop facile à deviner.";
+  return null;
+}
+function majForce() {
+  const m = formC.mdp.value, barre = $("#niveau-force"), texte = $("#texte-force");
+  if (!m) { barre.style.width = "0"; texte.textContent = "8 caractères minimum, avec au moins une lettre et un chiffre."; texte.style.color = ""; return; }
+  let score = 0;
+  if (m.length >= 8) score++;
+  if (m.length >= 12) score++;
+  if (/[a-z]/.test(m) && /[A-Z]/.test(m)) score++;
+  if (/\d/.test(m)) score++;
+  if (/[^a-zA-Z0-9]/.test(m)) score++;
+  if (erreurMdp(m)) score = Math.min(score, 1);
+  const niveaux = [["Trop faible", "#EF4444"], ["Faible", "#EF4444"], ["Moyen", "#F59E0B"], ["Bon", "#10B981"], ["Très bon", "#10B981"], ["Excellent", "#047857"]];
+  const [label, couleur] = niveaux[score];
+  barre.style.width = (score / 5) * 100 + "%"; barre.style.backgroundColor = couleur;
+  texte.textContent = (erreurMdp(m) || "") + (erreurMdp(m) ? "" : `Sécurité : ${label}`);
+  texte.style.color = erreurMdp(m) ? "var(--perte)" : "";
+}
+formC.mdp.addEventListener("input", majForce);
+
+formC.addEventListener("submit", async (e) => {
   e.preventDefault();
-  const f = new FormData(e.target), email = f.get("email"), password = f.get("mdp");
-  const mode = e.submitter?.value || "connexion", msg = $("#msg-connexion");
-  msg.className = "message"; msg.textContent = "Un instant…";
-  const { error, data } = mode === "inscription"
-    ? await sb.auth.signUp({ email, password })
-    : await sb.auth.signInWithPassword({ email, password });
-  if (error) { msg.className = "message perte"; msg.textContent = traduireErreur(error.message); return; }
-  if (mode === "inscription" && !data.session) {
-    msg.className = "message gain"; msg.textContent = "Compte créé ! Clique sur le lien reçu par e-mail pour l'activer, puis connecte-toi.";
+  const email = formC.email.value.trim(), mdp = formC.mdp.value, mode = modeConnexion;
+  const bouton = $("#valider-connexion");
+
+  if (mode === "inscription" || mode === "nouveau") {
+    const pb = erreurMdp(mdp);
+    if (pb) return afficherMessage(pb, "perte");
+    if (mdp !== formC.confirmation.value) return afficherMessage("Les deux mots de passe ne sont pas identiques.", "perte");
+  }
+  if (mode === "inscription" && !formC.accord.checked) return afficherMessage("Coche la case pour accepter la politique de confidentialité.", "perte");
+
+  bouton.disabled = true; afficherMessage("Un instant…");
+  let res;
+  if (mode === "connexion") res = await sb.auth.signInWithPassword({ email, password: mdp });
+  if (mode === "inscription") res = await sb.auth.signUp({ email, password: mdp, options: { emailRedirectTo: URL_SITE } });
+  if (mode === "oubli") res = await sb.auth.resetPasswordForEmail(email, { redirectTo: URL_SITE });
+  if (mode === "nouveau") res = await sb.auth.updateUser({ password: mdp });
+  bouton.disabled = false;
+
+  if (res.error) return afficherMessage(traduireErreur(res.error.message), "perte");
+  if (mode === "inscription" && !res.data.session) {
+    return afficherMessage("Compte créé ! Ouvre l'e-mail que tu viens de recevoir et clique sur le lien pour l'activer.", "gain");
+  }
+  if (mode === "oubli") {
+    // même message que l'adresse existe ou non : on ne révèle pas qui a un compte
+    return afficherMessage("Si un compte existe avec cette adresse, un e-mail vient d'être envoyé. Pense à regarder dans les spams.", "gain");
+  }
+  if (mode === "nouveau") {
+    $("#fenetre-connexion").close();
+    toast("✅ Mot de passe modifié");
     return;
   }
   $("#fenetre-connexion").close();
@@ -911,9 +1046,15 @@ $("#form-connexion").addEventListener("submit", async (e) => {
 
 function traduireErreur(m) {
   if (/Invalid login/i.test(m)) return "E-mail ou mot de passe incorrect.";
-  if (/already registered/i.test(m)) return "Un compte existe déjà avec cet e-mail.";
-  if (/Email not confirmed/i.test(m)) return "Confirme d'abord ton e-mail (lien reçu par mail).";
-  if (/at least 6/i.test(m)) return "Le mot de passe doit faire au moins 6 caractères.";
+  if (/already registered|already been registered/i.test(m)) return "Un compte existe déjà avec cet e-mail.";
+  if (/Email not confirmed/i.test(m)) return "Confirme d'abord ton e-mail : clique sur le lien reçu par mail.";
+  if (/should be at least|at least \d+ characters/i.test(m)) return "Le mot de passe est trop court.";
+  if (/should contain|weak/i.test(m)) return "Le mot de passe doit contenir au moins une lettre et un chiffre.";
+  if (/different from the old/i.test(m)) return "Le nouveau mot de passe doit être différent de l'ancien.";
+  if (/rate limit/i.test(m)) return "Trop de demandes d'e-mail : réessaie un peu plus tard.";
+  if (/only request this after|security purposes/i.test(m)) return "Patiente une minute avant de redemander un lien.";
+  if (/Unable to validate email|invalid format|invalid email/i.test(m)) return "Cette adresse e-mail n'est pas valide.";
+  if (/Auth session missing|session.*expired|JWT expired/i.test(m)) return "Ta session a expiré : redemande un lien de réinitialisation.";
   return m;
 }
 
@@ -926,6 +1067,7 @@ async function ouvrirCompte() {
 }
 $("#fermer-compte").addEventListener("click", () => $("#fenetre-compte").close());
 $("#deconnexion").addEventListener("click", async () => { await sb.auth.signOut(); $("#fenetre-compte").close(); });
+$("#changer-mdp").addEventListener("click", () => { $("#fenetre-compte").close(); ouvrirConnexion("nouveau"); });
 $("#form-compte").addEventListener("submit", async (e) => {
   e.preventDefault();
   const valeur = e.target.chat.value.trim(), msg = $("#msg-compte");
@@ -1061,7 +1203,8 @@ window.addEventListener("appinstalled", () => (boutonInstaller.hidden = true));
 // ---------------------------------------------------------------- démarrage
 window.addEventListener("hashchange", afficher);
 
-sb.auth.onAuthStateChange(async (_evt, session) => {
+sb.auth.onAuthStateChange(async (evt, session) => {
+  if (evt === "PASSWORD_RECOVERY") setTimeout(() => ouvrirConnexion("nouveau"), 0);
   const avant = etat.user?.id;
   etat.user = session?.user ?? null;
   if (avant === etat.user?.id || !etat.dernierJour) return;
@@ -1084,9 +1227,21 @@ $("#annee").textContent = new Date().getFullYear();
       : `<div class="carte vide">Connexion à la base impossible : vérifie SUPABASE_URL et la clé publique en haut du fichier.<br><span class="small muted">${esc(e.message)}</span></div>`;
     return;
   }
+  // arrivée depuis un lien reçu par e-mail : on nettoie l'adresse puis on réagit
+  const venaitDunLien = RETOUR_EMAIL.has("access_token") || RETOUR_EMAIL.has("error_description");
+  if (venaitDunLien) history.replaceState(null, "", location.pathname);
   dessinerEntete();
   dessinerBandeau();
   await afficher();
+  if (RETOUR_EMAIL.get("type") === "recovery" && etat.user) ouvrirConnexion("nouveau");
+  else if (RETOUR_EMAIL.get("type") === "signup" && etat.user) {
+    toast("✅ Adresse e-mail confirmée : bienvenue sur LePourcent !");
+  } else if (RETOUR_EMAIL.has("error_description")) {
+    ouvrirConnexion("oubli");
+    afficherMessage(/expired|invalid/i.test(RETOUR_EMAIL.get("error_description"))
+      ? "Ce lien a expiré ou a déjà servi. Entre ton e-mail pour en recevoir un nouveau."
+      : RETOUR_EMAIL.get("error_description"), "perte");
+  }
 })();
 </script>
 </body>
