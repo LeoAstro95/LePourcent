@@ -3,3 +3,4 @@ pandas>=2.0
 supabase>=2.0
 feedparser>=6.0
 requests>=2.31
+pywebpush>=2.0

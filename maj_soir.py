@@ -4,13 +4,13 @@
 2. cours toutes les 5 minutes de la journée (courbe 24 h)
 3. actualités (Google News, titre + source + lien)
 4. bilan de la semaine (calculé chaque soir, envoyé le vendredi)
-5. rapport Telegram à chaque utilisateur qui a relié son compte
+5. notification du soir sur chaque appareil abonné (téléphone, ordinateur)
 
 Lancement manuel pour tester : python maj_soir.py --force
 """
 
 import argparse
-import html
+import json
 import os
 import sys
 import time
@@ -18,7 +18,6 @@ from datetime import datetime, time as heure, timedelta, timezone
 from urllib.parse import quote_plus
 
 import feedparser
-import requests
 
 from commun import (
     bilans_semaines,
@@ -128,71 +127,104 @@ def maj_actualites(sb, actions):
     print(f"Actualités : {len(uniques)} articles ({secours} action(s) via Yahoo en secours)")
 
 
-# ---------------------------------------------------------------- Telegram
-def envoyer_telegram(chat_id: int, texte: str) -> bool:
-    """Envoie le message et renvoie True seulement si Telegram l'a accepté."""
-    token = os.environ.get("TELEGRAM_BOT_TOKEN")
-    if not token:
-        print("  (pas de TELEGRAM_BOT_TOKEN : message non envoyé)")
-        return False
-    r = requests.post(
-        f"https://api.telegram.org/bot{token}/sendMessage",
-        json={"chat_id": chat_id, "text": texte, "parse_mode": "HTML", "disable_web_page_preview": True},
-        timeout=20,
-    )
-    if not r.ok:
-        print(f"  ! Telegram a refusé l'envoi à {chat_id} : {r.text}")
-        return False
-    return True
+# ---------------------------------------------------------------- notifications de l'appli
+# Clés VAPID : la privée est dans le secret GitHub VAPID_PRIVATE_KEY, la publique dans index.html.
+CONTACT_VAPID = os.environ.get("VAPID_CONTACT", "contact.lepourcent@gmail.com")
+DUREE_VIE = 12 * 3600  # une notification non délivrée en 12 h est abandonnée (le rapport serait périmé)
+MAX_LIGNES = 4         # au-delà, une notification de téléphone coupe le texte
 
 
-def ligne(nom: str, pct) -> str:
-    puce = "🟢" if (pct or 0) >= 0 else "🔴"
-    return f"{puce} {html.escape(nom)} : <b>{fmt_pct(pct)}</b>"
+def puce(pct) -> str:
+    return "🟢" if (pct or 0) >= 0 else "🔴"
 
 
-def rapports_telegram(sb, actions, jour):
-    profils = sb.table("profiles").select("id,telegram_chat_id").not_.is_("telegram_chat_id", "null").execute().data
-    if not profils:
-        print("Telegram : aucun utilisateur relié pour l'instant.")
+def corps_liste(noms_pcts: list) -> str:
+    """« 🟢 LVMH +2,15 % » par ligne ; les plus fortes variations d'abord si la liste est longue."""
+    tri = sorted(noms_pcts, key=lambda np: abs(np[1] or 0), reverse=True)
+    lignes = [f"{puce(p)} {n} {fmt_pct(p)}" for n, p in tri[:MAX_LIGNES]]
+    if len(tri) > MAX_LIGNES:
+        lignes[-1] = f"… et {len(tri) - MAX_LIGNES + 1} autres actions"
+    return "\n".join(lignes)
+
+
+def messages_pour(liste, actions, pct_jour, pct_semaine, jour) -> list:
+    """Le ou les messages d'un utilisateur : le rapport du jour, plus le bilan le vendredi."""
+    if not liste:
+        return [{"titre": f"LePourcent · clôture du {jour:%d/%m}", "corps": "Ta liste est vide : ajoute des actions pour recevoir leur % chaque soir.",
+                 "url": "./#accueil", "tag": "rapport"}]
+    du_jour = [(actions[t]["nom"], pct_jour.get(t)) for t in liste]
+    valeurs = [p for _, p in du_jour if p is not None]
+    moyenne = sum(valeurs) / len(valeurs) if valeurs else None
+    msgs = [{"titre": f"{puce(moyenne)} Ta liste : {fmt_pct(moyenne)} le {jour:%d/%m}", "corps": corps_liste(du_jour),
+             "url": "./#liste", "tag": "rapport"}]
+    if pct_semaine:
+        sem = [(actions[t]["nom"], pct_semaine.get(t)) for t in liste]
+        vals = [p for _, p in sem if p is not None]
+        moy_sem = sum(vals) / len(vals) if vals else None
+        classement = sorted(pct_semaine.items(), key=lambda kv: kv[1], reverse=True)
+        top, flop = classement[0], classement[-1]
+        msgs.append({
+            "titre": f"🗓 Ta semaine : {fmt_pct(moy_sem)}",
+            "corps": f"🏆 Top CAC 40 : {actions[top[0]]['nom']} {fmt_pct(top[1])}\n"
+                     f"📉 Flop : {actions[flop[0]]['nom']} {fmt_pct(flop[1])}\n"
+                     f"Touche pour voir le Top & Flop de la semaine",
+            "url": "./#hebdo", "tag": "hebdo"})
+    return msgs
+
+
+def envoyer_notifications(sb, actions, jour):
+    cle_privee = os.environ.get("VAPID_PRIVATE_KEY")
+    if not cle_privee:
+        print("Notifications : pas de VAPID_PRIVATE_KEY, aucun envoi.")
+        return
+    from pywebpush import WebPushException, webpush
+
+    abos = sb.table("push_abonnements").select("id,user_id,endpoint,p256dh,auth").execute().data
+    if not abos:
+        print("Notifications : aucun appareil abonné pour l'instant.")
         return
 
     du_jour = sb.table("cours_jour").select("ticker,variation_pct").eq("jour", jour.isoformat()).execute().data
     pct_jour = {r["ticker"]: nombre(r["variation_pct"], 2) for r in du_jour}
-
-    est_vendredi = jour.weekday() == 4
     pct_semaine = {}
-    if est_vendredi:
+    if jour.weekday() == 4:  # vendredi : on ajoute le bilan de la semaine
         sem = sb.table("bilans_hebdo").select("ticker,variation_pct").eq("semaine_debut", lundi(jour).isoformat()).execute().data
-        pct_semaine = {r["ticker"]: nombre(r["variation_pct"], 2) for r in sem}
+        pct_semaine = {r["ticker"]: nombre(r["variation_pct"], 2) for r in sem if r["variation_pct"] is not None}
 
-    envoyes = 0
-    for p in profils:
-        liste = [r["ticker"] for r in sb.table("watchlist").select("ticker").eq("user_id", p["id"]).execute().data]
+    par_user = {}
+    for a in abos:
+        par_user.setdefault(a["user_id"], []).append(a)
+
+    envoyes, echecs, expires = 0, 0, []
+    for user_id, appareils in par_user.items():
+        liste = [r["ticker"] for r in sb.table("watchlist").select("ticker").eq("user_id", user_id).execute().data if r["ticker"] in actions]
         liste.sort(key=lambda t: actions[t]["nom"])
-        msg = [f"📊 <b>LePourcent</b> — clôture du {jour:%d/%m}", ""]
-        if liste:
-            msg.append("<b>Ma liste</b>")
-            msg += [ligne(actions[t]["nom"], pct_jour.get(t)) for t in liste]
-            valeurs = [pct_jour[t] for t in liste if pct_jour.get(t) is not None]
-            if valeurs:
-                msg += ["", f"Moyenne de ma liste : <b>{fmt_pct(sum(valeurs) / len(valeurs))}</b>"]
-        else:
-            msg.append("Ta liste est vide : ajoute des actions sur le site.")
-
-        if est_vendredi and pct_semaine:
-            classement = sorted(pct_semaine.items(), key=lambda kv: kv[1], reverse=True)
-            msg += ["", "🗓 <b>Bilan de la semaine</b>"]
-            if liste:
-                msg += [ligne(actions[t]["nom"], pct_semaine.get(t)) for t in liste]
-            msg += ["", "🏆 <b>Top 3 du CAC 40</b>"]
-            msg += [ligne(actions[t]["nom"], v) for t, v in classement[:3]]
-            msg += ["", "📉 <b>Flop 3 du CAC 40</b>"]
-            msg += [ligne(actions[t]["nom"], v) for t, v in classement[-3:][::-1]]
-
-        if envoyer_telegram(p["telegram_chat_id"], "\n".join(msg)):
-            envoyes += 1
-    print(f"Telegram : {envoyes} rapport(s) envoyé(s) sur {len(profils)}")
+        for msg in messages_pour(liste, actions, pct_jour, pct_semaine, jour):
+            donnees = json.dumps(msg, ensure_ascii=False)
+            for a in appareils:
+                if a["id"] in expires:
+                    continue
+                try:
+                    webpush(
+                        subscription_info={"endpoint": a["endpoint"], "keys": {"p256dh": a["p256dh"], "auth": a["auth"]}},
+                        data=donnees,
+                        vapid_private_key=cle_privee,
+                        vapid_claims={"sub": f"mailto:{CONTACT_VAPID}"},  # nouveau dict à chaque envoi : pywebpush le modifie
+                        ttl=DUREE_VIE,
+                        timeout=20,
+                    )
+                    envoyes += 1
+                except WebPushException as e:
+                    code = getattr(e.response, "status_code", None)
+                    if code in (404, 410):  # appareil désabonné ou appli désinstallée : on l'oublie
+                        expires.append(a["id"])
+                    else:
+                        echecs += 1
+                        print(f"  ! envoi refusé ({code}) : {str(e)[:160]}")
+    for i in expires:
+        sb.table("push_abonnements").delete().eq("id", i).execute()
+    print(f"Notifications : {envoyes} envoyée(s), {echecs} échec(s), {len(expires)} appareil(s) expiré(s) retiré(s) "
+          f"— {len(par_user)} utilisateur(s), {len(abos)} appareil(s)")
 
 
 # ---------------------------------------------------------------- main
@@ -217,7 +249,7 @@ def main() -> None:
 
     maj_intraday(sb, tickers)
     maj_actualites(sb, actions)
-    rapports_telegram(sb, actions, dernier_jour)
+    envoyer_notifications(sb, actions, dernier_jour)
 
     sb.table("executions").upsert({"jour": aujourd_hui.isoformat(), "resume": "ok"}).execute()
     print("Terminé ✅")

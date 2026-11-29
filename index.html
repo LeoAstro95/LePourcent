@@ -158,7 +158,15 @@
   .bloc-titre { display: flex; align-items: center; gap: 12px; }
   .bloc-titre > div { display: flex; flex-direction: column; min-width: 0; }
   .pastille-icone { flex: 0 0 36px; height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: var(--bleu-fond); color: var(--lien); }
-  .pastille-icone.telegram { background: rgba(34,158,217,.15); color: #229ED9; }
+  .pastille-icone.cloche { background: rgba(245,158,11,.15); color: #D97706; }
+  .interrupteur { flex-direction: row; align-items: center; gap: 12px; font-weight: 500; cursor: pointer; min-height: 44px; }
+  .interrupteur input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .glissiere { flex: 0 0 48px; height: 28px; border-radius: 14px; background: var(--ligne); position: relative; transition: background .2s; }
+  .glissiere::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .2s; }
+  .interrupteur input:checked + .glissiere { background: var(--emeraude); }
+  .interrupteur input:checked + .glissiere::after { transform: translateX(20px); }
+  .interrupteur input:focus-visible + .glissiere { outline: 2px solid var(--electrique); outline-offset: 2px; }
+  .interrupteur input:disabled + .glissiere { opacity: .5; }
   .statut { margin-left: auto; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px; white-space: nowrap; }
   .statut.relie { background: var(--gain-fond); color: var(--gain); }
   .statut.non-relie { background: var(--bord); color: var(--texte-2); }
@@ -167,6 +175,7 @@
   .ligne-champ .btn { flex: 0 0 auto; }
   .ligne-action { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid var(--bord); border-radius: 10px; background: var(--carte); color: var(--texte); font-weight: 600; text-align: left; }
   .ligne-action:hover { border-color: var(--lien); }
+  .ligne-action[hidden] { display: none; }
   .ligne-action svg { color: var(--texte-3); }
   .ligne-action.danger { color: var(--perte); }
   .ligne-action.danger svg { color: var(--perte); }
@@ -386,21 +395,24 @@
     </button>
   </div>
 
-  <form id="form-compte" class="bloc-compte">
+  <div class="bloc-compte" id="bloc-notifs">
     <div class="bloc-titre">
-      <span class="pastille-icone telegram"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/></svg></span>
-      <div><b>Rapport Telegram</b><span class="small muted">Chaque soir de semaine vers 17h45</span></div>
-      <span class="statut" id="statut-telegram"></span>
+      <span class="pastille-icone cloche"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg></span>
+      <div><b>Rapport du soir</b><span class="small muted">Notification chaque soir de semaine vers 17h45</span></div>
+      <span class="statut" id="statut-notifs"></span>
     </div>
-    <label class="small" style="font-weight:600">Mon chat_id
-      <span class="ligne-champ">
-        <input type="text" name="chat" inputmode="numeric" pattern="[0-9]*" placeholder="ex : 9183117975" aria-describedby="aide-chat">
-        <button class="btn btn-bleu" type="submit">Enregistrer</button>
-      </span>
+    <label class="interrupteur">
+      <input type="checkbox" role="switch" id="notif-switch">
+      <span class="glissiere" aria-hidden="true"></span>
+      <span>Recevoir le rapport sur <b>cet appareil</b></span>
     </label>
-    <p class="small muted" id="aide-chat" style="margin:0">Envoie d'abord un message au bot LePourcent sur Telegram, puis colle ici ton identifiant.</p>
+    <p class="small muted" id="aide-notifs" style="margin:0"></p>
+    <button type="button" class="ligne-action" id="tester-notif" hidden>
+      <span>Envoyer une notification de test</span>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/></svg>
+    </button>
     <p class="message small" id="msg-compte" role="status" style="margin:0;min-height:0"></p>
-  </form>
+  </div>
 
   <div class="bloc-compte">
     <div class="bloc-titre">
@@ -442,7 +454,7 @@
       <ul>
         <li>ton compte et ton adresse e-mail ;</li>
         <li>ta liste de suivi ;</li>
-        <li>la liaison Telegram : tu ne recevras plus de rapport.</li>
+        <li>tes notifications : tu ne recevras plus de rapport du soir.</li>
       </ul>
     </div>
     <label>Pour confirmer, entre ton mot de passe
@@ -465,6 +477,9 @@ import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 // =====================================================================
 const SUPABASE_URL = "https://ocshbcxjaqiveapmrhua.supabase.co";
 const SUPABASE_CLE_PUBLIQUE = "sb_publishable_VlcCtNs45rmdJia2ffr9mQ_gGRbuLrD";
+
+// Clé PUBLIQUE des notifications (générée avec generer-cles.html). La clé privée, elle, va dans les secrets GitHub.
+const VAPID_CLE_PUBLIQUE = "BHKKqaYnT8oRHbsjOg0IcxM0mWEixSmo0v6zXIvvl9YpYaB09zRBoG2mD5InMpRN8yLRnn6aowGRdkJibNOpkWI";
 
 // Pour les mentions légales et la page confidentialité (obligatoire avant d'ouvrir au public)
 const EDITEUR = "Maxime STEPHAN";
@@ -677,7 +692,7 @@ async function vueAccueil() {
   const hero = etat.user ? "" : `<section class="hero">
       <div>
         <h1>Le <span>%</span> de tes actions,<br>chaque soir à 17h45.</h1>
-        <p>Suis les actions du CAC 40 qui t'intéressent, reçois ton résumé sur Telegram après la clôture, et découvre chaque vendredi les plus fortes hausses et baisses de la semaine.</p>
+        <p>Suis les actions du CAC 40 qui t'intéressent, reçois chaque soir leur % en notification sur ton téléphone, et découvre chaque vendredi les plus fortes hausses et baisses de la semaine.</p>
         <div class="boutons">
           <button class="btn btn-bleu" data-action="inscription">Créer mon compte gratuit</button>
           <a class="btn btn-ligne" href="#classement" style="text-decoration:none">Voir le classement du jour</a>
@@ -694,7 +709,7 @@ async function vueAccueil() {
   const atouts = etat.user ? "" : `<div class="atouts">
       ${[
         ['<path d="M12 2l3 7 7 .6-5.3 4.7 1.6 7.2L12 17.8 5.7 21.5l1.6-7.2L2 9.6 9 9z"/>', "Ta liste de suivi", "Choisis tes actions et vois d'un coup d'œil leur % du jour et de la semaine."],
-        ['<path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/>', "Ton rapport Telegram", "Chaque soir de semaine vers 17h45, le résumé de ta liste arrive sur ton téléphone."],
+        ['<path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/>', "Ta notification du soir", "Chaque soir de semaine vers 17h45, le % de ta liste arrive en notification sur ton téléphone ou ton ordinateur."],
         ['<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', "Top & Flop hebdo", "Le vendredi, les 3 plus fortes hausses et baisses du CAC 40, avec l'historique des semaines."],
         ['<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>', "Courbes jusqu'à 1 an", "Pour chaque action : courbe sur 24 h, 1 mois, 6 mois ou 1 an, et les dernières actualités."],
       ].map(([icone, titre, texte]) => `<div class="carte"><span class="icone"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icone}</svg></span><h2 style="font-size:17px">${titre}</h2><p class="muted small" style="margin:0">${texte}</p></div>`).join("")}
@@ -752,7 +767,7 @@ function vueConfidentialite() {
     <ul>
       <li><b>Ton adresse e-mail et ton mot de passe</b>, pour te connecter. Le mot de passe est chiffré : personne, pas même l'éditeur, ne peut le lire.</li>
       <li><b>Ta liste de suivi</b> : les actions que tu as choisies.</li>
-      <li><b>Ton identifiant Telegram</b> (chat_id), seulement si tu l'ajoutes, pour t'envoyer le rapport du soir.</li>
+      <li><b>Les abonnements aux notifications</b> de tes appareils (une adresse technique fournie par ton navigateur et le type d'appareil, ex. « iPhone · Safari »), seulement si tu actives le rapport du soir.</li>
     </ul>
     <p>Aucune donnée bancaire, aucune publicité, aucun outil de pistage ni cookie publicitaire.</p>
     <h2>Pourquoi</h2>
@@ -760,13 +775,13 @@ function vueConfidentialite() {
     <h2>Qui y a accès</h2>
     <ul>
       <li><b>Supabase</b> : stockage des comptes et de la base de données (serveurs dans l'Union européenne).</li>
-      <li><b>Telegram</b> : acheminement des rapports, si tu as relié ton compte.</li>
+      <li><b>Le service de notification de ton navigateur</b> (Google pour Chrome et Android, Apple pour Safari et iPhone, Mozilla pour Firefox) : il achemine la notification, qui est chiffrée de bout en bout — il ne peut pas en lire le contenu.</li>
       <li><b>GitHub</b> : hébergement des pages du site. Comme tout hébergeur, GitHub peut enregistrer des données techniques de connexion (adresse IP) dans ses journaux, aux États-Unis.</li>
     </ul>
     <h2>Stockage dans ton navigateur</h2>
     <p>Le site enregistre dans ton navigateur ta session de connexion et ton choix de thème (jour ou nuit). C'est strictement nécessaire au fonctionnement du site : aucun consentement n'est donc requis, et rien n'est partagé avec des tiers.</p>
     <h2>Durée de conservation</h2>
-    <p>Tes données sont gardées tant que ton compte existe. Tu peux le supprimer toi-même à tout moment depuis <b>Mon compte → Supprimer mon compte</b> : ton e-mail, ta liste et ta liaison Telegram sont alors effacés immédiatement et définitivement.</p>
+    <p>Tes données sont gardées tant que ton compte existe. Tu peux le supprimer toi-même à tout moment depuis <b>Mon compte → Supprimer mon compte</b> : ton e-mail, ta liste et tes abonnements aux notifications sont alors effacés immédiatement et définitivement.</p>
     <h2>Tes droits</h2>
     <p>Depuis <b>Mon compte</b>, tu peux télécharger toutes tes données (bouton « Télécharger mes données ») ou supprimer ton compte. Tu peux aussi à tout moment demander l'accès à tes données, leur correction ou leur suppression, ou t'opposer à leur utilisation, en écrivant à ${aRemplir(CONTACT)}. Si tu estimes que tes droits ne sont pas respectés, tu peux adresser une réclamation à la CNIL (cnil.fr).</p>
   </article>`;
@@ -1153,11 +1168,90 @@ function traduireErreur(m) {
   return m;
 }
 
-function majStatutTelegram(chat) {
-  const s = $("#statut-telegram");
-  s.className = "statut " + (chat ? "relie" : "non-relie");
-  s.textContent = chat ? "● Activé" : "Non activé";
+// ---------------------------------------------------------------- notifications de l'appli
+const sw = () => navigator.serviceWorker.ready;
+const pushPossible = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+const surIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const appliInstallee = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const versOctets = (b64) => Uint8Array.from(atob((b64 + "=".repeat((4 - (b64.length % 4)) % 4)).replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+
+function nomAppareil() {
+  const ua = navigator.userAgent;
+  const os = /iphone/i.test(ua) ? "iPhone" : /ipad/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1) ? "iPad"
+    : /android/i.test(ua) ? "Android" : /windows/i.test(ua) ? "Windows" : /mac/i.test(ua) ? "Mac" : /linux/i.test(ua) ? "Linux" : "Appareil";
+  const nav = /edg\//i.test(ua) ? "Edge" : /firefox|fxios/i.test(ua) ? "Firefox" : /chrome|crios/i.test(ua) ? "Chrome" : /safari/i.test(ua) ? "Safari" : "";
+  return nav ? `${os} · ${nav}` : os;
 }
+
+function msgNotifs(texte, type = "") { const m = $("#msg-compte"); m.className = "message small " + type; m.textContent = texte; }
+
+async function majCarteNotifs() {
+  const inter = $("#notif-switch"), aide = $("#aide-notifs"), statut = $("#statut-notifs"), test = $("#tester-notif");
+  let actif = false, bloque = false, raison = "";
+  if (!pushPossible()) {
+    bloque = true;
+    raison = surIOS() && !appliInstallee()
+      ? "Sur iPhone et iPad, installe d'abord l'appli (Partager → Sur l'écran d'accueil), puis ouvre-la depuis son icône pour activer les notifications."
+      : "Ce navigateur ne gère pas les notifications. Essaie avec Chrome, Edge, Firefox ou Safari à jour.";
+  } else if (Notification.permission === "denied") {
+    bloque = true;
+    raison = "Les notifications sont bloquées pour LePourcent : autorise-les dans les réglages de ton navigateur ou de ton téléphone, puis réessaie.";
+  } else {
+    const abo = await (await sw()).pushManager.getSubscription();
+    actif = !!abo && Notification.permission === "granted";
+  }
+  const { count } = await sb.from("push_abonnements").select("id", { count: "exact", head: true });
+  const autres = Math.max(0, (count || 0) - (actif ? 1 : 0));
+  inter.checked = actif; inter.disabled = bloque;
+  test.hidden = !actif;
+  statut.className = "statut " + (actif || count ? "relie" : "non-relie");
+  statut.textContent = actif || count ? "● Activé" : "Non activé";
+  aide.textContent = raison || (actif
+    ? `Activé sur cet appareil${autres ? ` et sur ${autres} autre${autres > 1 ? "s" : ""}` : ""}. Ton rapport arrive ici chaque soir de semaine vers 17h45.`
+    : count ? `Activé sur ${count} autre${count > 1 ? "s" : ""} appareil${count > 1 ? "s" : ""}. Tu peux aussi l'activer ici.`
+    : "Active-le pour recevoir le % de ta liste chaque soir, sans ouvrir le site.");
+}
+
+async function activerNotifs() {
+  if (VAPID_CLE_PUBLIQUE.startsWith("COLLE_ICI")) throw new Error("La clé publique des notifications n'est pas encore configurée dans index.html.");
+  const permission = await Notification.requestPermission();
+  if (permission !== "granted") throw new Error("Tu n'as pas autorisé les notifications : rien n'a été activé.");
+  const reg = await sw();
+  const abo = (await reg.pushManager.getSubscription())
+    || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: versOctets(VAPID_CLE_PUBLIQUE) }));
+  const j = abo.toJSON();
+  await requete(sb.from("push_abonnements").upsert(
+    { user_id: etat.user.id, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, appareil: nomAppareil() },
+    { onConflict: "endpoint" }));
+}
+
+async function desactiverNotifs() {
+  if (!pushPossible()) return;
+  const abo = await (await sw()).pushManager.getSubscription();
+  if (!abo) return;
+  await sb.from("push_abonnements").delete().eq("endpoint", abo.endpoint);
+  await abo.unsubscribe();
+}
+
+$("#notif-switch").addEventListener("change", async (e) => {
+  const inter = e.target, voulu = inter.checked;
+  inter.disabled = true; msgNotifs(voulu ? "Activation…" : "Désactivation…");
+  try {
+    if (voulu) { await activerNotifs(); msgNotifs("✅ C'est activé : ton prochain rapport arrivera vers 17h45.", "gain"); }
+    else { await desactiverNotifs(); msgNotifs("Notifications désactivées sur cet appareil."); }
+  } catch (err) { msgNotifs(err.message, "perte"); }
+  await majCarteNotifs().catch(() => {});
+  inter.disabled = false;
+});
+
+$("#tester-notif").addEventListener("click", async () => {
+  try {
+    (await sw()).showNotification("LePourcent", {
+      body: "Les notifications fonctionnent ✅ Ton rapport du soir arrivera ici vers 17h45.",
+      icon: "icon-192.png", badge: "favicon.png", tag: "test",
+    });
+  } catch (err) { msgNotifs(err.message, "perte"); }
+});
 
 async function ouvrirCompte() {
   const u = etat.user;
@@ -1167,28 +1261,32 @@ async function ouvrirCompte() {
   const nb = etat.mine.size;
   $("#compte-infos").textContent = [depuis && `Membre depuis ${depuis}`, `${nb} action${nb > 1 ? "s" : ""} suivie${nb > 1 ? "s" : ""}`].filter(Boolean).join(" · ");
   $("#msg-compte").textContent = "";
-  const profil = await requete(sb.from("profiles").select("telegram_chat_id").eq("id", u.id).maybeSingle());
-  $("#form-compte").chat.value = profil?.telegram_chat_id ?? "";
-  majStatutTelegram(profil?.telegram_chat_id);
   $("#fenetre-compte").showModal();
+  majCarteNotifs().catch((err) => msgNotifs(err.message, "perte"));
 }
 $("#fermer-compte").addEventListener("click", () => $("#fenetre-compte").close());
 $("#fenetre-compte").addEventListener("click", (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
-$("#deconnexion").addEventListener("click", async () => { await sb.auth.signOut(); $("#fenetre-compte").close(); });
+$("#deconnexion").addEventListener("click", async () => {
+  // l'appareil ne doit plus recevoir les rapports de ce compte une fois déconnecté
+  try { await desactiverNotifs(); } catch (e) {}
+  await sb.auth.signOut(); $("#fenetre-compte").close();
+});
 $("#changer-mdp").addEventListener("click", () => { $("#fenetre-compte").close(); ouvrirConnexion("nouveau"); });
 
 // ----- télécharger mes données (droit d'accès / portabilité RGPD)
 $("#exporter").addEventListener("click", async () => {
   try {
     const [profil, liste] = await Promise.all([
-      requete(sb.from("profiles").select("pseudo,telegram_chat_id,cree_le").eq("id", etat.user.id).maybeSingle()),
+      requete(sb.from("profiles").select("pseudo,cree_le").eq("id", etat.user.id).maybeSingle()),
       requete(sb.from("watchlist").select("ticker,ajoute_le").eq("user_id", etat.user.id)),
     ]);
+    const appareils = await requete(sb.from("push_abonnements").select("appareil,cree_le"));
     const donnees = {
       exporte_le: new Date().toISOString(),
       compte: { email: etat.user.email, cree_le: etat.user.created_at, derniere_connexion: etat.user.last_sign_in_at },
       profil,
       liste_de_suivi: liste.map((l) => ({ action: nomDe(l.ticker), symbole: l.ticker, ajoutee_le: l.ajoute_le })),
+      appareils_notifies: appareils.map((a) => ({ appareil: a.appareil, active_le: a.cree_le })),
     };
     const lien = document.createElement("a");
     lien.href = URL.createObjectURL(new Blob([JSON.stringify(donnees, null, 2)], { type: "application/json" }));
@@ -1226,6 +1324,7 @@ formSuppr.addEventListener("submit", async (e) => {
     msgSuppr.textContent = "La suppression a échoué : " + error.message;
     return;
   }
+  try { await (await (await sw()).pushManager.getSubscription())?.unsubscribe(); } catch (e) {}
   await sb.auth.signOut({ scope: "local" });
   fenSuppr.close();
   etat.user = null; etat.mine = new Set();
@@ -1233,15 +1332,7 @@ formSuppr.addEventListener("submit", async (e) => {
   dessinerEntete(); dessinerBandeau(); await afficher();
   toast("Ton compte et toutes tes données ont été supprimés. À bientôt peut-être 👋");
 });
-$("#form-compte").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const valeur = e.target.chat.value.trim(), msg = $("#msg-compte");
-  try {
-    await requete(sb.from("profiles").update({ telegram_chat_id: valeur ? Number(valeur) : null }).eq("id", etat.user.id));
-    majStatutTelegram(valeur);
-    msg.className = "message small gain"; msg.textContent = valeur ? "Enregistré : ton prochain rapport arrivera vers 17h45." : "Rapport Telegram désactivé.";
-  } catch (err) { msg.className = "message perte"; msg.textContent = err.message; }
-});
+
 
 // ---------------------------------------------------------------- recherche
 const champ = $("#recherche"), liste = $("#resultats");
